@@ -188,7 +188,7 @@ for name, imputer in candidates.items():
     pipe = make_pipeline(StandardScaler(), imputer, Ridge(alpha=1.0))
     rmse = -cross_val_score(pipe, X, y, cv=5, scoring="neg_root_mean_squared_error")
     print(f"{name:20s} CV RMSE = {rmse.mean():.2f} +/- {rmse.std():.2f}")`,
-    output: "Prints a cross-validated RMSE for each imputer. Multivariate methods (KNN, iterative) usually come out slightly ahead here because the diabetes features are correlated, but the differences are often within one standard deviation — a reminder to compare with CV and prefer the simplest method that is not clearly worse. (`StandardScaler` ignores NaNs when fitting, so it can safely run before the imputer, which KNN needs.)",
+    output: "Prints a cross-validated RMSE for each imputer. Iterative imputation comes out ahead here (about 56.3 vs about 57.9 for the others) because the diabetes features are correlated, while mean, median, indicator and KNN are within noise of each other — a reminder to compare with CV and prefer the simplest method that is not clearly worse. (`StandardScaler` ignores NaNs when fitting, so it can safely run before the imputer, which KNN needs.)",
     pitfalls: [
       "Choosing an imputer by intuition alone without a cross-validated comparison.",
       "Using mean imputation on heavily skewed columns.",
@@ -263,7 +263,7 @@ print(f"Corr(bill, data_gb): observed={X_train.corr().iloc[0, 1]:.2f}  after={Xt
 
 model = make_pipeline(SimpleImputer(strategy="mean"), LinearRegression()).fit(X_train, y_train)
 print(f"Test R^2 with mean imputation inside the pipeline: {model.score(X_test, y_test):.3f}")`,
-    output: "Shows the training means used as fill values (about 650 for the bill), then the side effects: the bill's standard deviation drops by roughly 10% (from about 150 to about 134) and its correlation with data usage weakens. The pipeline still produces a reasonable test R², because only training means are used to fill test gaps.",
+    output: "Shows the training means used as fill values (about 640 for the bill), then the side effects: the bill's standard deviation drops by roughly 10% (from about 149 to about 134) and its correlation with data usage weakens from 0.82 to 0.74. The pipeline still produces a reasonable test R², because only training means are used to fill test gaps.",
     pitfalls: [
       "Computing the mean on the full dataset (including test) before splitting.",
       "Using it on skewed money or duration columns where a few huge values drag the mean up.",
@@ -340,7 +340,7 @@ for strategy in ["mean", "median"]:
 
 fitted = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), LogisticRegression()).fit(X_train, y_train)
 print("Median used for gmv:", round(fitted[0].statistics_[0]))`,
-    output: "The training mean GMV is roughly 1.6× the median, showing how the long tail pulls the mean up. The CV AUCs for mean vs median imputation are compared (median is typically equal or slightly better here; with a log transform first the gap shrinks). The last line prints the median actually stored in the fitted pipeline.",
+    output: "The training mean GMV is roughly 1.6× the median, showing how the long tail pulls the mean up. Median imputation gives a higher CV AUC (about 0.97 vs 0.955), because filled sellers look typical instead of artificially large. The last line prints the median actually stored in the fitted pipeline.",
     pitfalls: [
       "Computing the median on all data before splitting.",
       "Imputing with the median and then log-transforming — fine, but be consistent: put both steps in the same Pipeline in a fixed order.",
@@ -402,10 +402,10 @@ train, test = train_test_split(df, test_size=0.2, random_state=42)
 
 print("Train means (would be invalid):", train.mean().round(2).to_dict())
 imp = SimpleImputer(strategy="most_frequent").fit(train)
-print("Modes used as fill values     :", dict(zip(df.columns, imp.statistics_)))
+print("Modes used as fill values     :", dict(zip(df.columns, imp.statistics_.tolist())))
 test_filled = pd.DataFrame(imp.transform(test), columns=df.columns)
-print("Test values after filling     :", sorted(test_filled.num_dependents.unique()))`,
-    output: "The training means are fractional (about 1.6 dependents, 1.35 cards) — not valid counts. The fitted imputer stores the modes 2 and 1, and the filled test column contains only real values 0–4.",
+print("Test values after filling     :", sorted(test_filled.num_dependents.unique().tolist()))`,
+    output: "The training means are fractional (about 1.55 dependents, 1.41 cards) — not valid counts. The fitted imputer stores the modes 2 and 1, and the filled test column contains only real values 0–4.",
     pitfalls: [
       "Using `most_frequent` on continuous columns, where the “mode” is essentially random.",
       "Filling with the mode when the blank really means zero (use constant imputation).",
@@ -471,7 +471,7 @@ prep = ColumnTransformer([
     ("unknown", Pipeline([("impute", SimpleImputer(strategy="median", add_indicator=True))]), ["monthly_spend"]),
 ])
 out = prep.fit_transform(df)
-print(pd.DataFrame(out, columns=prep.get_feature_names_out()))`,
+print(pd.DataFrame(out, columns=prep.get_feature_names_out()).to_string())`,
     output: "The merged table has NaN disputes for customers 1, 3 and 4 (no dispute rows) and one genuinely unknown spend. After the ColumnTransformer, disputes become 0 where there was no match, while the unknown spend is filled with the median (10,750) and flagged in a separate missing-indicator column — two different meanings of “blank”, handled differently.",
     pitfalls: [
       "Using 0 for values that are actually unknown (e.g. a missing salary is not a zero salary).",
@@ -553,7 +553,7 @@ for name, imputer in [("median", SimpleImputer(strategy="median")),
     area_back = filled[:, 0] * scaler.scale_[0] + scaler.mean_[0]  # undo scaling for reporting
     mae = np.abs(area_back[mask] - truth[mask]).mean()
     print(f"{name:8s} imputation: MAE on hidden areas = {mae:.0f} sqft")`,
-    output: "Median imputation misses the hidden carpet areas by several hundred sqft on average, because every flat gets the same middle value. KNN imputation, using bedrooms and price of similar training flats, typically gets within roughly 100–150 sqft — several times more accurate.",
+    output: "Median imputation misses the hidden carpet areas by about 380 sqft on average, because every flat gets the same middle value. KNN imputation, using bedrooms and price of similar training flats, is off by only about 75 sqft — roughly five times more accurate.",
     pitfalls: [
       "Running KNN imputation on unscaled data so one large-unit column decides all neighbours.",
       "Fitting the imputer on train + test, letting test rows serve as neighbours for each other.",
@@ -628,7 +628,7 @@ for name, imp in [("mean", SimpleImputer(strategy="mean")),
     rmse = np.sqrt(((filled[mask] - truth[mask]) ** 2).mean())
     print(f"{name:9s} RMSE on hidden test values: {rmse:.3f}")
 print("Iterative rounds used:", imp.n_iter_)`,
-    output: "Mean imputation has an RMSE close to 1 (the features' standard deviation — it knows nothing about each row). Iterative imputation, exploiting the 0.6–0.8 correlations, gives a clearly lower RMSE (roughly 0.6). The last line shows how many rounds it ran before converging.",
+    output: "Mean imputation has an RMSE close to 1 (the features' standard deviation — it knows nothing about each row). Iterative imputation, exploiting the 0.6–0.8 correlations, gives a clearly lower RMSE (about 0.68). The last line shows how many rounds it ran; 10 means it hit `max_iter` before the `tol` criterion — the fills were already stable, but you could raise `max_iter` to be sure.",
     pitfalls: [
       "Forgetting `from sklearn.experimental import enable_iterative_imputer` — the import of `IterativeImputer` fails without it.",
       "Including the target column in the imputer during training (leakage).",
@@ -706,7 +706,7 @@ T = U_bar + (1 + 1 / m) * B
 print("BMI coefficient per imputation:", np.round(estimates, 3))
 print(f"Pooled coefficient: {Q_bar:.3f}  (true value 1.1)")
 print(f"Pooled std error  : {np.sqrt(T):.3f}  vs single-imputation std error {np.sqrt(variances[0]):.3f}")`,
-    output: "Prints five slightly different BMI coefficients (one per imputed dataset), a pooled coefficient close to the true 1.1, and a pooled standard error that is larger than a single imputation's — the extra width is the uncertainty caused by the missing BMI values.",
+    output: "Prints five slightly different BMI coefficients (one per imputed dataset), a pooled coefficient of about 1.16 (within one standard error of the true 1.1), and a pooled standard error that is larger than a single imputation's — the extra width is the uncertainty caused by the missing BMI values.",
     pitfalls: [
       "Using `sample_posterior=False` — every imputation is identical and the between-variance B is zero.",
       "Averaging the imputed datasets into one and analysing that (this is just single imputation).",
@@ -757,7 +757,6 @@ print(f"Pooled std error  : {np.sqrt(T):.3f}  vs single-imputation std error {np
     example: "A credit bureau's `credit_utilisation` is missing for 18% of applicants — mostly those with thin credit files, who default at 11% vs 4% overall. Median imputation alone made them look average; adding a missing indicator raised the scorecard's AUC from 0.74 to 0.77 and the indicator received one of the largest coefficients.",
     code: String.raw`import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import cross_val_score
@@ -777,11 +776,11 @@ for flag in [False, True]:
     pipe = make_pipeline(SimpleImputer(strategy="median", add_indicator=flag),
                          StandardScaler(), LogisticRegression())
     auc = cross_val_score(pipe, X, default, cv=5, scoring="roc_auc").mean()
-    print(f"LogReg, median impute, add_indicator={flag!s:5s}: CV ROC-AUC {auc:.3f}")
+    print(f"median impute, add_indicator={flag!s:5s}: CV ROC-AUC {auc:.3f}")
 
-hgb = HistGradientBoostingClassifier(random_state=42)    # handles NaN natively
-print(f"HistGradientBoosting on raw NaNs             : CV ROC-AUC {cross_val_score(hgb, X, default, cv=5, scoring='roc_auc').mean():.3f}")`,
-    output: "Without the indicator, logistic regression gets a modest AUC; adding `add_indicator=True` raises it noticeably because “utilisation missing” is a strong default signal. HistGradientBoosting, which routes NaNs to the best side of each split, captures the same signal without explicit imputation.",
+fitted = make_pipeline(SimpleImputer(strategy="median", add_indicator=True)).fit(X)
+print("Output columns:", list(fitted.get_feature_names_out()))`,
+    output: "Without the indicator, logistic regression gets a weak AUC (about 0.59); adding `add_indicator=True` raises it to about 0.74 because “utilisation missing” is a strong default signal. The last line lists the output columns: utilisation, income and missingindicator_utilisation (income had no gaps, so it gets no indicator). Tree ensembles such as `HistGradientBoostingClassifier` can learn the same signal natively by routing NaNs to the best side of each split.",
     pitfalls: [
       "Imputing first and then trying to create the indicator (the NaNs are already gone).",
       "Building indicators by hand on the full dataset instead of inside the Pipeline.",

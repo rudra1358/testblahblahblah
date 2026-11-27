@@ -453,7 +453,10 @@ generic = "please resolve issue urgent ward area complaint since week".split()
 texts, y = [], []
 for dept, (words, n) in depts.items():
     for _ in range(n):
-        w = rng.choice(words.split(), 2).tolist() + rng.choice(generic, 6).tolist()
+        w = rng.choice(words.split(), 1).tolist() + rng.choice(generic, 6).tolist()
+        if rng.random() < 0.3:                      # citizens often mention another dept's words too
+            other = depts[rng.choice([d for d in depts if d != dept])][0].split()
+            w.append(rng.choice(other))
         texts.append(" ".join(w)); y.append(dept)
 
 cv = StratifiedKFold(5, shuffle=True, random_state=42)

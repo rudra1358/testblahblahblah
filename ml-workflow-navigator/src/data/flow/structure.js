@@ -902,6 +902,8 @@ const s9 = [
       M('adjusted-rand-index', 'Adjusted Rand Index', { adv: true }),
       M('nmi', 'Normalized Mutual Information', { adv: true }),
     ])),
+    B('Forecasting', 's9-reg', 'Use MAE / RMSE / (s)MAPE, but computed with time-based backtesting (rolling-origin), never random CV.'),
+    B('Anomaly detection', 'pr-auc', 'If some anomalies are confirmed, use PR-AUC / precision@k on them; otherwise expert review of the top-ranked cases.'),
     B('Ranking / recommendation', M('ranking-metrics', 'Ranking metrics (NDCG, MAP, Precision@k)', { adv: true })),
   ]),
   G('s9-general', 'Evaluation practice', [

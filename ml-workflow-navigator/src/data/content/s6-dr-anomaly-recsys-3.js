@@ -652,7 +652,7 @@ y = np.digitize(true, np.quantile(true, [0.5, 0.8, 0.95]))   # graded relevance 
 qid = np.repeat(np.arange(n_q), per_q)
 train, test = qid < 240, qid >= 240                      # split BY QUERY
 
-ranker = LGBMRanker(objective="lambdarank", n_estimators=200, learning_rate=0.05, verbose=-1, random_state=42)
+ranker = LGBMRanker(objective="lambdarank", n_estimators=200, learning_rate=0.05, verbose=-1, random_state=42, n_jobs=1)
 ranker.fit(X[train], y[train], group=[per_q] * 240)
 
 def mean_ndcg(scores, k=10):
@@ -708,8 +708,8 @@ for q in range(n_q):                                        # relevance is RELAT
 qid = np.repeat(np.arange(n_q), per_q)
 tr, te = qid < 240, qid >= 240
 
-point = LGBMRegressor(n_estimators=200, learning_rate=0.05, verbose=-1, random_state=42).fit(X[tr], y[tr])
-listw = LGBMRanker(n_estimators=200, learning_rate=0.05, verbose=-1, random_state=42).fit(X[tr], y[tr], group=[per_q] * 240)
+point = LGBMRegressor(n_estimators=200, learning_rate=0.05, verbose=-1, random_state=42, n_jobs=1).fit(X[tr], y[tr])
+listw = LGBMRanker(n_estimators=200, learning_rate=0.05, verbose=-1, random_state=42, n_jobs=1).fit(X[tr], y[tr], group=[per_q] * 240)
 
 def mean_ndcg(scores, k=5):
     yt = y[te]
@@ -795,7 +795,7 @@ pair_clf = LogisticRegression(fit_intercept=False).fit(np.array(diffs), labels)
 print("Pairs used:", len(labels), " learned weights:", pair_clf.coef_.round(2).ravel())
 
 # --- Gradient boosting with a pairwise objective ---
-xgb = XGBRanker(objective="rank:pairwise", n_estimators=150, learning_rate=0.1, random_state=42)
+xgb = XGBRanker(objective="rank:pairwise", n_estimators=150, learning_rate=0.1, random_state=42, n_jobs=1)
 xgb.fit(X[tr], y[tr], qid=qid[tr])
 
 def mean_ndcg(s, k=5):
@@ -880,7 +880,7 @@ tr, va, te = df[df.qid < 280], df[(df.qid >= 280) & (df.qid < 340)], df[df.qid >
 grp = lambda d: d.groupby("qid").size().to_numpy()                                       # rows must be sorted by qid
 
 ranker = LGBMRanker(objective="lambdarank", n_estimators=500, learning_rate=0.05, num_leaves=31,
-                    min_child_samples=20, verbose=-1, random_state=42)
+                    min_child_samples=20, verbose=-1, random_state=42, n_jobs=1)
 ranker.fit(tr[feats], tr.rel, group=grp(tr), eval_set=[(va[feats], va.rel)], eval_group=[grp(va)],
            eval_at=[10], callbacks=[early_stopping(30, verbose=False)])
 print("Best iteration:", ranker.best_iteration_)
@@ -889,7 +889,7 @@ te = te.assign(score=ranker.predict(te[feats]))
 ndcg = te.groupby("qid").apply(lambda g: ndcg_score([g.rel], [g.score], k=10)).mean()
 base = te.groupby("qid").apply(lambda g: ndcg_score([g.rel], [g.text_match], k=10)).mean()
 print(f"Test NDCG@10  text-match only: {base:.3f}   LambdaMART: {ndcg:.3f}")
-print("Feature importance (gain):", dict(zip(feats, ranker.booster_.feature_importance("gain").round(0))))`,
+print("Feature importance (gain):", dict(zip(feats, ranker.booster_.feature_importance("gain").round(0).tolist())))`,
     output: 'Prints the early-stopped best iteration, test NDCG@10 for the text-match-only baseline vs LambdaMART (clearly higher), and gain-based feature importances led by text_match and bought_before.',
     pitfalls: [
       'Passing `group` sizes that do not match the row order (rows must be contiguous per query).',
