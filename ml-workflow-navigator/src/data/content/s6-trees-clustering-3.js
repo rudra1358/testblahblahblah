@@ -118,7 +118,7 @@ best = KMeans(n_clusters=4, n_init=10, random_state=42).fit(X_scaled)
 print("Cluster sizes:", np.bincount(best.labels_))
 print(f"Davies-Bouldin (lower is better): {davies_bouldin_score(X_scaled, best.labels_):.3f}")
 print("New point assigned to cluster:", best.predict(X_scaled[:1]))`,
-    output: "Prints inertia (steadily falling, with an elbow at k = 4) and silhouette (peaking at k = 4, ≈ 0.6) for k = 2…7, then cluster sizes, the Davies-Bouldin index and the cluster assigned to a new point.",
+    output: "Prints inertia (steadily falling, with an elbow at k = 4) and silhouette (peaking at k = 4, ≈ 0.77) for k = 2…7, then cluster sizes, the Davies-Bouldin index and the cluster assigned to a new point.",
     pitfalls: [
       "Not scaling: a feature in ₹ dominates one measured in counts",
       "Choosing k only by the elbow, which is often ambiguous — combine with silhouette and business needs",
@@ -537,7 +537,7 @@ print("Clusters found:", len(set(labels)) - (1 if -1 in labels else 0), "| noise
 mask = y_true != -1
 print(f"ARI on the moons  DBSCAN: {adjusted_rand_score(y_true[mask], labels[mask]):.3f}   "
       f"KMeans: {adjusted_rand_score(y_true[mask], KMeans(2, n_init=10, random_state=42).fit_predict(X)[mask]):.3f}")`,
-    output: "Prints percentiles of the k-distance curve (the jump between the 95th and 99th percentile suggests eps), the number of clusters found (2) and noise points, and an ARI near 1.0 for DBSCAN versus ≈ 0.25 for K-Means on the moon shapes.",
+    output: "Prints percentiles of the k-distance curve (the jump between the 95th and 99th percentile suggests eps), the number of clusters found (2) and noise points, and an ARI near 1.0 for DBSCAN versus ≈ 0.45 for K-Means on the moon shapes.",
     pitfalls: [
       "Choosing eps by guesswork instead of a k-distance plot",
       "Forgetting to scale features (eps is in feature units)",
@@ -642,7 +642,7 @@ for name, lab in [("HDBSCAN", hdb.labels_), ("DBSCAN eps=0.15", db.labels_)]:
     print(f"{name:16s} clusters={k}  noise={np.sum(lab == -1):3d}  ARI={adjusted_rand_score(y, lab):.3f}")
 print("Mean membership strength per cluster:",
       [round(hdb.probabilities_[hdb.labels_ == c].mean(), 2) for c in sorted(set(hdb.labels_) - {-1})])`,
-    output: "Shows HDBSCAN recovering the 3 clusters of very different densities with a high ARI, while DBSCAN with a single eps either fragments the sparse cluster or marks it as noise (lower ARI). Also prints HDBSCAN's mean membership strength per cluster.",
+    output: "Shows HDBSCAN recovering the 3 clusters of very different densities (ARI ≈ 0.93), while DBSCAN with a single eps splits the sparse cluster into pieces and marks many of its points as noise (4 clusters, ARI ≈ 0.82). Also prints HDBSCAN's mean membership strength per cluster.",
     pitfalls: [
       "Setting min_cluster_size too small — dozens of micro-clusters",
       "Feeding raw 300-dimensional embeddings — reduce with UMAP/PCA first",

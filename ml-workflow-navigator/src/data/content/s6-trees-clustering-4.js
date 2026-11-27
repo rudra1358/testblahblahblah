@@ -87,7 +87,7 @@ print("Heights of the last 5 merges:", Z[-5:, 2].round(2))   # big jump => natur
 # dendrogram(Z, truncate_mode="lastp", p=20); plt.ylabel("merge distance")
 d = dendrogram(Z, truncate_mode="lastp", p=10, no_plot=True)
 print("Truncated dendrogram leaf labels:", d["ivl"])`,
-    output: "Prints the cophenetic correlation and silhouette for each linkage (Ward and average usually best on blobs; single linkage worse), the heights of the last merges showing a big jump after 4 clusters, and the leaf labels of a truncated dendrogram.",
+    output: "Prints the cophenetic correlation and silhouette for each linkage (on these well-separated blobs all linkages agree, silhouette ≈ 0.82, with average/Ward preserving distances best — on noisy data single linkage would chain and fall behind), the heights of the last merges showing a big jump after 4 clusters, and the leaf labels of a truncated dendrogram.",
     pitfalls: [
       "Using Ward linkage with non-Euclidean distances (invalid)",
       "Not scaling features",
@@ -186,7 +186,7 @@ Xb = StandardScaler().fit_transform(Xb)
 agg = AgglomerativeClustering(n_clusters=None, distance_threshold=5.0, linkage="ward").fit(Xb)
 print(f"Clusters chosen by threshold: {agg.n_clusters_}, silhouette = {silhouette_score(Xb, agg.labels_):.3f}")
 print("Largest merge distances:", np.sort(agg.distances_)[-5:].round(2))`,
-    output: "Shows ARI on the two-moons data for each linkage with and without a connectivity graph (single linkage, or connectivity, recovers the moons; ward/complete without connectivity cut them wrongly), then the number of clusters chosen by a distance threshold on blobs with its silhouette and the largest merge distances.",
+    output: "Shows ARI on the two-moons data for each linkage with and without a connectivity graph: single linkage, and complete/average linkage with connectivity, recover the moons perfectly (ARI 1.0), while Ward stays ≈ 0.66 because it always prefers compact clusters; then the number of clusters chosen by a distance threshold on blobs with its silhouette and the largest merge distances.",
     pitfalls: [
       "Expecting predict() — train a KNN/classifier on the labels to assign new rows",
       "Using ward with a non-Euclidean metric",
@@ -377,14 +377,18 @@ print(f"Streaming ARI={adjusted_rand_score(y, labels):.3f}, "
     },
     example: "A bank segments credit-card customers by monthly spend (₹), number of transactions and revolve ratio. A GMM with full covariance and k = 4 chosen by BIC reveals an elongated 'transactors' cluster and a small, tilted 'heavy revolvers' cluster K-Means split incorrectly. Customers with < 50% top membership are routed to a mixed-offer campaign, and points with very low likelihood are sent to the fraud team.",
     code: String.raw`import numpy as np
-from sklearn.datasets import make_blobs
 from sklearn.preprocessing import StandardScaler
 from sklearn.mixture import GaussianMixture
 from sklearn.cluster import KMeans
 from sklearn.metrics import adjusted_rand_score
 
-X, y = make_blobs(n_samples=900, centers=3, random_state=42)
-X = X @ np.array([[0.6, -0.6], [-0.4, 0.9]])           # stretch/tilt -> elliptical clusters
+rng = np.random.default_rng(42)
+X = np.vstack([
+    rng.multivariate_normal([0, 0], [[6, 3.5], [3.5, 2.5]], 400),    # long, tilted cluster
+    rng.multivariate_normal([5, -3], [[0.4, 0], [0, 0.4]], 250),     # small, tight cluster
+    rng.multivariate_normal([1, -5], [[3, 0], [0, 0.5]], 250),       # wide, flat cluster
+])
+y = np.repeat([0, 1, 2], [400, 250, 250])
 X = StandardScaler().fit_transform(X)
 
 best, best_bic = None, np.inf
@@ -400,10 +404,10 @@ labels = best.predict(X)
 print(f"ARI  GMM={adjusted_rand_score(y, labels):.3f}   "
       f"KMeans={adjusted_rand_score(y, KMeans(3, n_init=10, random_state=42).fit_predict(X)):.3f}")
 probs = best.predict_proba(X)
-print("Soft memberships of 3 points:\n", probs[:3].round(3))
+print("Soft memberships of 3 points:\n", probs[[0, 450, 700]].round(3))
 print(f"Ambiguous points (max prob < 0.8): {(probs.max(axis=1) < 0.8).mean():.1%}")
 print("Lowest log-likelihood (most unusual) point index:", np.argmin(best.score_samples(X)))`,
-    output: "Prints the k and covariance type chosen by BIC (k = 3 with 'full' or 'tied' on the tilted blobs), a higher ARI for GMM than K-Means on elliptical clusters, soft membership probabilities, the share of ambiguous points, and the index of the most anomalous point.",
+    output: "Prints the k and covariance type chosen by BIC (k = 3, 'full'), a much higher ARI for GMM (≈ 0.97) than K-Means (≈ 0.70) on these elongated, differently sized clusters, soft membership probabilities, the share of ambiguous points, and the index of the most anomalous point.",
     pitfalls: [
       "Choosing k by log-likelihood alone (always increases with k) — use BIC/AIC",
       "Using 'full' covariance with many features and little data — overfits; try 'diag'",
@@ -604,9 +608,9 @@ for name, pref in [("median (default)", np.median(S)), ("min similarity", S.min(
 
 ap = AffinityPropagation(preference=S.min(), damping=0.8, random_state=42).fit(X)
 print("Exemplar row indices:", ap.cluster_centers_indices_)`,
-    output: "Shows that the median preference yields many small clusters, while lower preferences reduce the count towards the true 4 (with ARI and silhouette rising), and prints the indices of the real data points chosen as exemplars.",
+    output: "On these clean, well-separated blobs both the median and the minimum preference find the 4 true clusters (ARI 1.0), while a much lower preference merges two of them (3 clusters, lower ARI and silhouette) — preference directly controls the cluster count. Also prints the indices of the real data points chosen as exemplars.",
     pitfalls: [
-      "Leaving the default preference and getting dozens of clusters",
+      "Leaving the default (median) preference on noisy real data and getting dozens of tiny clusters",
       "Running on 50k points (n² messages)",
       "Ignoring ConvergenceWarning — increase damping/max_iter",
       "Not scaling features when using Euclidean similarity",

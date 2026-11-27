@@ -78,7 +78,7 @@ models = {
 for name, m in models.items():
     s = cross_val_score(m, X, y, cv=cv, scoring="roc_auc")
     print(f"{name:20s} ROC-AUC = {s.mean():.3f} ± {s.std():.3f}")`,
-    output: "Prints cross-validated ROC-AUC for each approach: the single tree is lowest (≈ 0.85), bagging and boosting jump to ≈ 0.95+, and voting/stacking are similar or slightly higher — showing variance reduction and the diminishing returns of combining.",
+    output: "Prints cross-validated ROC-AUC for each approach: the single tree is lowest (≈ 0.75); bagging, boosting and stacking jump to ≈ 0.91–0.92; soft voting lands lower (≈ 0.88) because equal-weight averaging with a weaker linear model drags the forest down — combining is not automatically better, which is exactly why stacking learns the weights.",
     pitfalls: [
       "Combining near-identical models (three XGBoosts with different seeds) and expecting big gains — diversity matters",
       "Fitting a stacking/blending meta-model on in-sample base predictions (leakage)",
@@ -483,7 +483,7 @@ for name, m in members + [("hard vote", VotingClassifier(members, voting="hard")
 Xr, yr = make_regression(n_samples=1000, n_features=10, noise=20, random_state=42)
 vr = VotingRegressor([("rf", RandomForestRegressor(n_estimators=100, random_state=42)), ("ridge", Ridge())])
 print(f"VotingRegressor CV RMSE: {-cross_val_score(vr, Xr, yr, cv=5, scoring='neg_root_mean_squared_error').mean():.1f}")`,
-    output: "Prints cross-validated F1 for each member and for hard and soft voting; the soft vote is usually equal to or slightly above the best member. Also prints the CV RMSE of a VotingRegressor.",
+    output: "Prints cross-validated F1 for each member and for hard and soft voting. Here the Random Forest (≈ 0.87) is still slightly better than the soft vote (≈ 0.86) because the logistic member is much weaker (≈ 0.74) — a realistic reminder to verify voting gains with CV and to down-weight or drop weak members. Also prints the CV RMSE of a VotingRegressor.",
     pitfalls: [
       "Soft voting with uncalibrated probabilities (e.g. SVC without probability=True, or wildly over-confident models)",
       "Including a weak model with equal weight — it can lower the ensemble score",

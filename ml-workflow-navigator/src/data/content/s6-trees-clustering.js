@@ -210,7 +210,7 @@ Xr, yr = make_regression(n_samples=2000, n_features=15, noise=20, random_state=4
 rfr = RandomForestRegressor(n_estimators=200, max_features=0.5, n_jobs=-1, random_state=42)
 rmse = -cross_val_score(rfr, Xr, yr, cv=5, scoring="neg_root_mean_squared_error").mean()
 print(f"Regressor CV RMSE: {rmse:.1f}")`,
-    output: "Prints a cross-validated ROC-AUC around 0.95 ± 0.01, an OOB accuracy close to the CV estimate, the indices of the three most important features, and the regressor's cross-validated RMSE.",
+    output: "Prints a cross-validated ROC-AUC around 0.94 ± 0.015, an OOB accuracy close to the CV estimate, the indices of the three most important features, and the regressor's cross-validated RMSE.",
     pitfalls: [
       "Tuning n_estimators as if it could overfit — more trees only cost time; tune max_features and min_samples_leaf instead",
       "Using impurity feature_importances_ to make business claims; use permutation importance or SHAP",
@@ -424,7 +424,7 @@ q90 = GradientBoostingRegressor(loss="quantile", alpha=0.9, n_estimators=200, ma
 Xr_tr, Xr_te, yr_tr, yr_te = train_test_split(Xr, yr, random_state=42)
 q90.fit(Xr_tr, yr_tr)
 print(f"Share of test targets below the 90% quantile prediction: {(yr_te <= q90.predict(Xr_te)).mean():.2f}")`,
-    output: "Prints how many trees were kept by early stopping (fewer than 300), a test ROC-AUC around 0.95, the regressor's CV RMSE, and a coverage close to 0.90 for the quantile model.",
+    output: "Prints how many trees were kept by early stopping (fewer than 300), a test ROC-AUC around 0.95, the regressor's CV RMSE, and a coverage of roughly 0.85–0.90 for the quantile model (quantile models are only approximately calibrated — always check coverage on held-out data).",
     pitfalls: [
       "Raising learning_rate to save time — it usually costs accuracy; lower rate + more trees + early stopping is the standard recipe",
       "Using deep trees (depth 8+) — boosting works best with weak learners (depth 3–6)",
@@ -748,7 +748,7 @@ from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.metrics import average_precision_score
 
 X, y = make_classification(n_samples=6000, n_features=20, n_informative=8,
-                           weights=[0.95, 0.05], random_state=42)
+                           weights=[0.95, 0.05], flip_y=0, class_sep=1.5, random_state=42)
 X[np.random.default_rng(42).random(X.shape) < 0.05] = np.nan    # missing values are fine
 X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
 X_fit, X_val, y_fit, y_val = train_test_split(X_tr, y_tr, test_size=0.2, stratify=y_tr, random_state=42)
@@ -766,7 +766,7 @@ Xr, yr = make_regression(n_samples=3000, n_features=10, noise=10, random_state=4
 reg = XGBRegressor(n_estimators=200, learning_rate=0.1, max_depth=4, n_jobs=1, random_state=42, verbosity=0)
 rmse = -cross_val_score(reg, Xr, yr, cv=5, scoring="neg_root_mean_squared_error").mean()
 print(f"XGBRegressor CV RMSE: {rmse:.1f}")`,
-    output: "Prints the early-stopping best iteration, a test PR-AUC well above the 0.05 base rate (≈ 0.7–0.8) despite 5% missing values, and the regressor's CV RMSE.",
+    output: "Prints the early-stopping best iteration, a test PR-AUC far above the 0.05 base rate (≈ 0.6–0.7) despite 5% missing values, and the regressor's CV RMSE.",
     pitfalls: [
       "Using the test set as eval_set for early stopping — that leaks; carve a separate validation split",
       "Setting learning_rate high with no early stopping",
@@ -990,8 +990,8 @@ from sklearn.metrics import roc_auc_score, mean_squared_error
 
 rng = np.random.default_rng(42)
 n = 6000
-garages = [f"G{i}" for i in range(300)]
-fraud_garages = set(rng.choice(garages, 15, replace=False))
+garages = [f"G{i}" for i in range(100)]
+fraud_garages = set(rng.choice(garages, 10, replace=False))
 df = pd.DataFrame({
     "garage_id": rng.choice(garages, n),
     "car_model": rng.choice(["Swift", "Creta", "Nexon", "City", "i20"], n),
@@ -999,7 +999,7 @@ df = pd.DataFrame({
     "claim_amount": rng.gamma(2, 25000, n),
     "policy_age_days": rng.integers(1, 1500, n),
 })
-logit = (df.garage_id.isin(fraud_garages) * 2.5 + (df.policy_age_days < 60) * 1.5
+logit = (df.garage_id.isin(fraud_garages) * 3.0 + (df.policy_age_days < 60) * 2.0
          + 0.00001 * df.claim_amount - 3.5)
 y = (rng.random(n) < 1 / (1 + np.exp(-logit))).astype(int)
 cat_cols = ["garage_id", "car_model", "channel"]
@@ -1022,7 +1022,7 @@ for tr, te in KFold(3, shuffle=True, random_state=42).split(Xr):
     reg.fit(Xr.iloc[tr], yr.iloc[tr])
     rmses.append(mean_squared_error(yr.iloc[te], reg.predict(Xr.iloc[te])) ** 0.5)
 print(f"CatBoostRegressor CV RMSE: ₹{np.mean(rmses):,.0f}")`,
-    output: "Prints the best iteration, a test ROC-AUC (≈ 0.8) driven by the high-cardinality garage_id learnt without manual encoding, feature importances with garage_id and policy_age_days on top, and a CV RMSE for the regressor (near the spread of claim amounts, since the synthetic amounts are pure noise).",
+    output: "Prints the best iteration, a test ROC-AUC (≈ 0.8) driven by the high-cardinality garage_id learnt without manual encoding, feature importances with garage_id clearly on top, and a CV RMSE for the regressor (near the spread of claim amounts, since the synthetic amounts are pure noise).",
     pitfalls: [
       "One-hot or label-encoding categoricals before CatBoost — you lose its main advantage; pass raw columns in cat_features",
       "Categorical columns with NaN — fill with a string like 'missing' (CatBoost requires non-null categorical values)",
