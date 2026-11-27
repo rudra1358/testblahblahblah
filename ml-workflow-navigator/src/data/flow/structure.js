@@ -134,7 +134,7 @@ const s2 = [
       T('data-streams', 'Data streams'),
       T('sensors-iot', 'Sensors & IoT'),
     ])),
-    B('Data exists but has no labels', T('data-annotation-labeling', 'Data annotation & labelling')),
+    B('Labels must be created by people (annotation)', T('data-annotation-labeling', 'Data annotation & labelling')),
   ]),
   D('dec-structured', 'Is the dataset structured or unstructured?', [
     B('Structured (rows & columns)', G('s2-understanding', 'Data understanding', [
