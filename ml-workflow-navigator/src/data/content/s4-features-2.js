@@ -233,7 +233,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
 X, y = make_classification(n_samples=600, n_features=15, n_informative=4,
-                           n_redundant=0, random_state=42)
+                           n_redundant=0, class_sep=2.0, random_state=42)
 
 rfecv = RFECV(LogisticRegression(max_iter=1000), step=1, min_features_to_select=1,
               cv=StratifiedKFold(5, shuffle=True, random_state=42), scoring="roc_auc")
@@ -243,7 +243,7 @@ print("Optimal number of features:", rfecv.n_features_)
 print("Selected indices:", rfecv.get_support(indices=True))
 for k, s in zip(rfecv.cv_results_["n_features"], rfecv.cv_results_["mean_test_score"]):
     print(f"{k:2d} features -> mean CV AUC {s:.3f}")`,
-    output: 'Prints the optimal feature count (around 4–6), the selected feature indices, and the mean CV ROC-AUC for every feature count from 1 to 15, showing a rise then a plateau.',
+    output: 'Prints the optimal feature count (4, matching the 4 informative features), their indices, and the mean CV ROC-AUC for every count from 1 to 15: it climbs to about 0.88 at 4 features and then stays flat or dips slightly.',
     pitfalls: [
       'Reporting the best mean_test_score as the model’s expected performance.',
       'Using an unscaled linear estimator.',
@@ -318,7 +318,7 @@ pipe = make_pipeline(StandardScaler(),
                      LinearRegression())
 print(f"All features + OLS  CV R^2: {cross_val_score(LinearRegression(), X, y, cv=5).mean():.3f}")
 print(f"Lasso-selected + OLS CV R^2: {cross_val_score(pipe, X, y, cv=5).mean():.3f}")`,
-    output: 'Prints the alpha selected by LassoCV, how many of the 60 coefficients are non-zero (a few more than the 8 truly informative ones), and that the Lasso-selected pipeline matches or beats plain OLS on all features.',
+    output: 'Prints the alpha selected by LassoCV, how many of the 60 coefficients are non-zero (about 17 — the 8 truly informative ones plus some noise features, because CV-tuned Lasso errs on the side of keeping features), and that the Lasso-selected pipeline matches plain OLS on all features (R² ≈ 0.99) with far fewer inputs.',
     pitfalls: [
       'Forgetting to scale, so features with small units are penalised harder.',
       'Treating the selected set as “the true causes” — with correlated features the choice is arbitrary.',
@@ -392,7 +392,7 @@ perm = permutation_importance(rf, X_te, y_te, n_repeats=10, random_state=42)
 print(f"{'feature':15s} {'MDI':>6s} {'perm(test)':>11s}")
 for n, mdi, p in zip(names, rf.feature_importances_, perm.importances_mean):
     print(f"{n:15s} {mdi:6.3f} {p:11.3f}")`,
-    output: 'The continuous noise column gets a clearly non-zero MDI importance (often more than a weak real feature) while binary noise gets almost none; permutation importance on the test set correctly shows both noise columns near 0.',
+    output: 'The continuous noise column gets a clearly non-zero MDI importance (about 0.03, as much as the weak real feature f1) while binary noise gets almost none; permutation importance on the test set correctly shows both noise columns near 0.',
     pitfalls: [
       'Presenting MDI as “how much the model depends on the feature” to stakeholders.',
       'Comparing importances across differently trained models without normalisation.',
@@ -473,7 +473,7 @@ from sklearn.linear_model import LinearRegression, Ridge
 rng = np.random.default_rng(42)
 n = 200
 tv = rng.normal(100, 20, n)
-digital = tv + rng.normal(0, 3, n)               # nearly a copy of tv
+digital = tv + rng.normal(0, 1, n)               # nearly a copy of tv
 sales = 2.0 * tv + 2.0 * digital + rng.normal(0, 30, n)
 X = np.column_stack([tv, digital])
 
@@ -487,8 +487,9 @@ ols_coefs, ridge_coefs = np.array(ols_coefs), np.array(ridge_coefs)
 print("Correlation tv-digital:", np.corrcoef(tv, digital)[0, 1].round(3))
 print("OLS   coef mean:", ols_coefs.mean(0).round(2), " std:", ols_coefs.std(0).round(2))
 print("Ridge coef mean:", ridge_coefs.mean(0).round(2), " std:", ridge_coefs.std(0).round(2))
+print("Share of OLS fits with a negative digital coef:", (ols_coefs[:, 1] < 0).mean())
 print("OLS sum of coefs std:", ols_coefs.sum(1).std().round(3))`,
-    output: 'Shows correlation near 0.99, OLS coefficients whose standard deviation across bootstraps is large (signs sometimes flip), Ridge coefficients that are much more stable, and that the sum of the two OLS coefficients is stable — the model knows the combined effect, not how to split it.',
+    output: 'Shows correlation near 0.999, OLS coefficients with a bootstrap standard deviation above 2 (the digital coefficient is negative in roughly a third of resamples, although its true value is +2), Ridge coefficients that are much more stable, and that the sum of the two OLS coefficients is stable — the model knows the combined effect, not how to split it.',
     pitfalls: [
       'Concluding a feature “has a negative effect” from a coefficient distorted by collinearity.',
       'Using one-hot encoding with all categories plus an intercept in statsmodels OLS (dummy-variable trap).',
@@ -632,7 +633,7 @@ for target in [0.80, 0.90, 0.95, 0.99]:
 
 pca95 = PCA(n_components=0.95).fit(Xs)          # pick k automatically
 print("Shape after PCA(0.95):", pca95.transform(Xs).shape)`,
-    output: 'Shows that about 5 components keep 85%+ of the variance and around 10 components keep 95% of the 30 breast-cancer features, and prints the reduced shape (569, 10).',
+    output: 'Shows that 5 components keep 80% of the variance, 7 keep 90% and 10 keep 95% of the 30 breast-cancer features, and prints the reduced shape (569, 10).',
     pitfalls: [
       'Fitting PCA on train + test data.',
       'Not scaling before PCA.',
@@ -691,11 +692,11 @@ for k in [2, 5, 10]:
           f"  extraction acc={cross_val_score(ext, X, y, cv=5).mean():.3f}")
 
 sel.fit(X, y)
-print("Selected (readable):", list(data.feature_names[sel[1].get_support()])[:5], "...")
+print("Selected (readable):", data.feature_names[sel[1].get_support()][:5].tolist(), "...")
 ext.fit(X, y)
 top = abs(ext[1].components_[0]).argsort()[::-1][:3]
-print("PC1 mixes:", list(data.feature_names[top]), "...")`,
-    output: 'Compares CV accuracy for 2, 5 and 10 selected features versus 2, 5 and 10 PCA components (PCA tends to win slightly at very low k), then shows that selected features are readable column names while PC1 is a mixture of many columns.',
+print("PC1 mixes:", data.feature_names[top].tolist(), "...")`,
+    output: 'Compares CV accuracy for 2, 5 and 10 selected features versus 2, 5 and 10 PCA components (here PCA wins by 1–3 points at every k, because the signal is spread over many correlated columns), then shows that selected features are readable column names while PC1 is a mixture of many columns.',
     pitfalls: [
       'Believing extraction reduces data-collection cost — PCA still needs every raw input.',
       'Comparing the two approaches with different CV splits or without pipelines.',

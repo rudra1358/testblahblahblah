@@ -180,7 +180,7 @@ print("95% CI:\n", ols.conf_int().round(3))
 df["sold_in_30d"] = (rng.random(n) < 1 / (1 + np.exp(-(-1 + 1.2 * df.metro_nearby - 0.05 * df.age_years)))).astype(int)
 logit = sm.Logit(df.sold_in_30d, sm.add_constant(df[["metro_nearby", "age_years"]])).fit(disp=0)
 print("\nOdds ratios:\n", np.exp(logit.params).round(3))`,
-    output: 'Prints OLS coefficients close to the true values (0.055 per sq ft, 4.1 for metro, −0.9 per year) with 95% confidence intervals, then logistic odds ratios: about 3.3 for metro_nearby (odds more than triple) and about 0.95 per year of age.',
+    output: 'Prints OLS coefficients close to the true values (≈0.056 per sq ft, ≈3.6 for metro vs a true 4.1, ≈−0.85 per year) with 95% confidence intervals that contain them, then logistic odds ratios: about 2.8 for metro_nearby (odds nearly triple) and about 0.96 per year of age.',
     pitfalls: [
       'Comparing raw coefficients of features in different units.',
       'Interpreting an odds ratio as a change in probability.',
@@ -323,7 +323,7 @@ disp = PartialDependenceDisplay.from_estimator(model, X, features=["bmi", "s5", 
                                                grid_resolution=10)
 disp.figure_.savefig("pdp.png")
 print("Saved pdp.png with 1-way and 2-way partial dependence plots")`,
-    output: 'Prints the average predicted disease progression at 8 BMI grid values, rising from roughly 110 to 220 as BMI increases, and saves a figure with PDPs for bmi, s5 and their 2-way interaction.',
+    output: 'Prints the average predicted disease progression at 8 BMI grid values, rising in steps from about 130 to about 210 as BMI increases, and saves a figure with PDPs for bmi, s5 and their 2-way interaction.',
     pitfalls: [
       'Reading the PDP where there is no data (check the rug/deciles).',
       'Assuming a flat PDP means no effect — opposite individual effects can cancel out.',
@@ -406,7 +406,7 @@ pdp = partial_dependence(model, X, [0], grid_resolution=5)
 print("ALE slope for x1 :", round((ale[-1] - ale[0]) / (edges[-1] - edges[0]), 2), "(true slope 1.0)")
 print("PDP grid:", pdp["grid_values"][0].round(2))
 print("PDP avg :", pdp["average"][0].round(2))`,
-    output: 'Prints the ALE-estimated slope for x1 (close to the true value of 1, though the random forest spreads some credit to x2) and the PDP values, which mix in unrealistic (x1, x2) combinations and so give a flatter, distorted picture of x1’s effect.',
+    output: 'Prints an ALE slope for x1 of about 0.85 (close to the true 1.0; the forest gives some credit to x2) while the PDP rises only from about 0.6 to 1.1 — a slope near 0.5 that flattens at the top — because it evaluates impossible (x1, x2) combinations.',
     pitfalls: [
       'Using too many intervals, so each contains very few rows and the curve is noisy.',
       'Reading ALE values as absolute predictions — they are centred effects.',
@@ -485,10 +485,10 @@ print(f"Base value (avg prediction): {base:.1f}")
 print(f"Prediction for row {row}: {model.predict(X_te.iloc[[row]])[0]:.1f}")
 print(f"Base + sum(SHAP):          {base + sv[row].sum():.1f}")
 contrib = sorted(zip(X.columns, sv[row]), key=lambda t: -abs(t[1]))[:4]
-print("Top contributions:", [(f, round(v, 1)) for f, v in contrib])
+print("Top contributions:", [(f, round(float(v), 1)) for f, v in contrib])
 
 global_imp = np.abs(sv).mean(axis=0)
-print("Global mean |SHAP|:", dict(sorted(zip(X.columns, global_imp.round(1)), key=lambda t: -t[1])[:4]))`,
+print("Global mean |SHAP|:", dict(sorted(zip(X.columns, global_imp.round(1).tolist()), key=lambda t: -t[1])[:4]))`,
     output: 'Prints the base value, the prediction for one patient and the base plus the sum of SHAP values (they match), the four largest contributions for that patient (e.g. bmi, s5), and the global mean |SHAP| ranking over 50 rows.',
     pitfalls: [
       'Forgetting that classifier SHAP values may be in log-odds, not probability.',
@@ -760,7 +760,7 @@ for name, m in [("depth-3 tree", glass), ("random forest", black)]:
 glass.fit(X, y)
 print("\nThe whole glass-box model:")
 print(export_text(glass, feature_names=list(data.feature_names), decimals=1))`,
-    output: 'Shows the depth-3 tree with ROC-AUC around 0.93–0.95 versus the random forest around 0.99, then prints the full set of tree rules (e.g. "worst radius <= 16.8 → …"), which a human can read end to end.',
+    output: 'Shows the depth-3 tree with ROC-AUC around 0.91 versus the random forest around 0.99, then prints the full set of tree rules (e.g. "worst radius <= 16.8 → …"), which a human can read end to end.',
     pitfalls: [
       'Assuming a model is transparent just because it is a tree or linear (50 features or depth 20 are not readable).',
       'Not measuring the actual accuracy cost of transparency.',
@@ -817,7 +817,7 @@ def perm_imp(X, names):
     X_tr, X_te, y_tr, y_te = train_test_split(X, y, random_state=42)
     m = RandomForestRegressor(n_estimators=100, random_state=42, n_jobs=1).fit(X_tr, y_tr)
     r = permutation_importance(m, X_te, y_te, n_repeats=5, random_state=42)
-    return dict(zip(names, r.importances_mean.round(2)))
+    return dict(zip(names, r.importances_mean.round(2).tolist()))
 
 print("Without duplicate:", perm_imp(np.column_stack([temp, other]), ["temp", "other"]))
 temp_copy = temp + rng.normal(0, 0.1, n)            # a proxy almost identical to temp

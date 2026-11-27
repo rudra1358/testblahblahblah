@@ -68,15 +68,13 @@ export default {
     example: 'A two-wheeler loan company in Pune predicts default. Raw columns: monthly income (₹18,000–₹1,20,000), EMI (₹1,500–₹9,000), past delays. A single engineered feature, EMI ÷ income, separates defaulters far better than either raw column because a ₹6,000 EMI is trivial on ₹1 lakh income but crushing on ₹20,000.',
     code: String.raw`import numpy as np
 import pandas as pd
-from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import cross_val_score
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 
 rng = np.random.default_rng(42)
 n = 3000
-income = rng.uniform(18_000, 120_000, n)
-emi = rng.uniform(1_500, 9_000, n)
+income = rng.lognormal(10.6, 0.5, n)          # roughly 15,000 to 1,20,000 rupees
+emi = rng.uniform(1_500, 15_000, n)
 burden = emi / income                      # the true driver
 p_default = 1 / (1 + np.exp(-(burden - 0.15) * 40))
 y = rng.random(n) < p_default
@@ -84,11 +82,11 @@ y = rng.random(n) < p_default
 raw = pd.DataFrame({"income": income, "emi": emi})
 engineered = raw.assign(emi_to_income=raw["emi"] / raw["income"])
 
-model = make_pipeline(StandardScaler(), LogisticRegression())
+model = DecisionTreeClassifier(max_depth=3, random_state=42)   # a small, readable model
 for name, X in [("raw", raw), ("engineered", engineered)]:
     auc = cross_val_score(model, X, y, cv=5, scoring="roc_auc").mean()
     print(f"{name:11s} ROC-AUC = {auc:.3f}")`,
-    output: 'Prints cross-validated ROC-AUC for the raw columns (around 0.88) and with the EMI-to-income ratio added (around 0.95), showing how one well-chosen feature helps a linear model.',
+    output: 'Prints cross-validated ROC-AUC of a depth-3 decision tree: about 0.92 on raw income and EMI, rising to about 0.96 once the EMI-to-income ratio is added — the tree no longer has to approximate a diagonal boundary with a staircase of splits.',
     pitfalls: [
       'Using information from after the prediction moment (e.g. "total payments made" when predicting default at application time).',
       'Keeping a feature because it helped on one split — always confirm with cross-validation.',
@@ -236,8 +234,8 @@ for cols in [base, base + ["discount_x_weekend"]]:
     print(f"{len(cols)} features -> CV R^2 = {r2:.3f}")
 
 m = LinearRegression().fit(df[base + ["discount_x_weekend"]], df.sales)
-print("Coefficients:", dict(zip(base + ["discount_x_weekend"], m.coef_.round(2))))`,
-    output: 'Shows CV R² improving from about 0.90 to about 0.99 when the interaction is added, and coefficients close to the true values (0.5, 10, 2.0).',
+print("Coefficients:", dict(zip(base + ["discount_x_weekend"], m.coef_.round(2).tolist())))`,
+    output: 'Shows CV R² improving from about 0.85 to about 0.96 when the interaction is added, and coefficients close to the true values (0.5, 10, 2.0).',
     pitfalls: [
       'Dropping the main effects and keeping only the product.',
       'Interpreting w₁ as “the effect of x₁” when an interaction is present — it is the effect when x₂ = 0.',
@@ -377,7 +375,7 @@ for name, m in [("raw age", raw), ("binned age", binned)]:
 bands = pd.cut(age[:5, 0], bins=[18, 25, 35, 55, 70, 100], right=False,
                labels=["18-24", "25-34", "35-54", "55-69", "70+"])
 print(pd.DataFrame({"age": age[:5, 0].round(1), "band": bands}))`,
-    output: 'The raw-age linear model has R² near 0 (it cannot fit a U-shape) while the binned model reaches about 0.85; then five example ages with their business bands are printed.',
+    output: 'The raw-age linear model has R² of only about 0.14 (a straight line cannot fit a U-shape) while the binned model reaches about 0.58 (the rest is noise); then five example ages with their business bands are printed.',
     pitfalls: [
       'Choosing bin edges by looking at the target on the whole dataset (leakage into validation).',
       'Too many bins with few rows each, which reintroduces noise.',
@@ -714,7 +712,7 @@ for k in [5, 10, 20, 40]:
     acc = cross_val_score(pipe, X, y, cv=5).mean()
     var = pipe.fit(X, y).named_steps["pca"].explained_variance_ratio_.sum()
     print(f"{k:2d} components: {var:.0%} variance kept, CV accuracy = {acc:.3f}")`,
-    output: 'Shows how accuracy and retained variance grow with the number of PCA components — around 20 components already reach accuracy close to using all 64 pixels.',
+    output: 'Shows accuracy and retained variance growing with the number of components: about 0.77 accuracy with 5 components, about 0.90 with 20 and about 0.91 with 40 (95% of variance) — far fewer than the original 64 pixels.',
     pitfalls: [
       'Fitting PCA or TF-IDF on the full dataset before splitting.',
       'Forgetting to scale features before PCA, so large-unit features dominate.',
@@ -879,7 +877,7 @@ df = pd.DataFrame({
 
 vt0 = VarianceThreshold()                         # removes only constants
 vt0.fit(df)
-print("Variances:", dict(zip(df.columns, vt0.variances_.round(3))))
+print("Variances:", dict(zip(df.columns, vt0.variances_.round(3).tolist())))
 print("Kept (threshold=0):", list(vt0.get_feature_names_out()))
 
 binary = df[["country_india", "dept_legal", "is_remote"]]
@@ -1031,7 +1029,7 @@ print(ranking.tail(2))
 for k in [2, 5, 13]:
     pipe = make_pipeline(StandardScaler(), SelectKBest(f_classif, k=k), LogisticRegression(max_iter=1000))
     print(f"k={k:2d}: CV accuracy = {cross_val_score(pipe, X, y, cv=5).mean():.3f}")`,
-    output: 'Prints the five highest-F features (flavanoids, proline, colour intensity…) and the two weakest, then CV accuracy for 2, 5 and 13 selected features — 5 features already reach about 0.95–0.97.',
+    output: 'Prints the five highest-F features (flavanoids, proline, od280/od315, alcohol, colour intensity) and the two weakest, then CV accuracy for 2, 5 and 13 selected features — 5 features already reach about 0.95–0.97.',
     pitfalls: [
       'Using f_classif for a regression target (use f_regression).',
       'Assuming a low F means the feature is useless — it may matter non-linearly or in interaction.',
@@ -1179,7 +1177,7 @@ for f in ["contract", "payment"]:
 codes = df[["contract", "payment"]].apply(lambda s: s.astype("category").cat.codes)
 mi = mutual_info_classif(codes, df.churn, discrete_features=True, random_state=42)
 print("sklearn MI in bits:", (mi / np.log(2)).round(3))`,
-    output: 'Prints the target entropy (about 0.97 bits), information gain for contract (around 0.3 bits) and payment (near 0), and confirms that scikit-learn’s discrete mutual information gives the same values after converting nats to bits.',
+    output: 'Prints the target entropy (about 0.95 bits), information gain for contract (around 0.3 bits) and payment (near 0), and confirms that scikit-learn’s discrete mutual information gives the same values after converting nats to bits.',
     pitfalls: [
       'Ranking an ID-like column (customer_id, pincode) highly because each value is “pure”.',
       'Comparing IG computed with log base 2 (bits) and natural log (nats) without converting.',
