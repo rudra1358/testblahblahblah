@@ -29,7 +29,7 @@ for tid, code in data.items():
         open(f, 'w').write(code)
         try:
             r = subprocess.run([sys.executable, f], cwd=d, capture_output=True, text=True, timeout=90,
-                               env={**os.environ, 'MPLBACKEND': 'Agg', 'PYTHONWARNINGS': 'ignore'})
+                               env={**os.environ, 'MPLBACKEND': 'Agg', 'PYTHONWARNINGS': 'ignore', 'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1'})
             report["ran"] += 1
             if r.returncode != 0:
                 report["runtime"][tid] = (r.stderr.strip().splitlines() or ['?'])[-1][:300]

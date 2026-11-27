@@ -321,7 +321,7 @@ i = np.where(fpr <= 0.05)[0][-1]          # best TPR with FPR <= 5%
 print(f"{len(thr)} thresholds on the curve")
 print(f"Threshold {thr[i]:.3f}: TPR={tpr[i]:.3f}, FPR={fpr[i]:.3f}")
 # import matplotlib.pyplot as plt; plt.plot(fpr, tpr); plt.plot([0, 1], [0, 1], "--")`,
-    output: 'Prints how many thresholds were evaluated and the threshold that gives the highest TPR while keeping FPR at or below 5%.',
+    output: '58 thresholds on the curve\nThreshold 0.511: TPR=0.842, FPR=0.038 — the best catch rate available within a 5% false-alarm budget.',
     pitfalls: ['Feeding hard 0/1 predictions instead of probabilities — the curve collapses to one point.', 'Choosing a threshold on the test set; choose it on validation data.'],
     related: ['roc-auc', 'pr-curve', 'recall', 'specificity', 'threshold-tuning'],
     next: ['roc-auc', 'pr-curve'],
@@ -413,7 +413,7 @@ ok = np.where(rec[:-1] >= 0.8)[0]
 best = ok[np.argmax(prec[ok])]
 print(f"Baseline precision (positive rate): {y_te.mean():.3f}")
 print(f"Threshold {thr[best]:.3f}: precision={prec[best]:.3f}, recall={rec[best]:.3f}")`,
-    output: 'Prints the random-model baseline (≈0.05) and the threshold that gives the best precision while keeping recall at least 0.8.',
+    output: 'Baseline precision (positive rate): 0.055\nThreshold 0.038: precision=0.185, recall=0.812 — to catch 81% of positives, fewer than 1 in 5 alerts is real (still 3× better than random).',
     pitfalls: ['Comparing PR curves from test sets with different positive rates.', 'Forgetting the last precision/recall pair has no threshold (arrays differ in length by one).'],
     related: ['pr-auc', 'roc-curve', 'precision', 'recall', 'threshold-tuning'],
     next: ['pr-auc', 'threshold-tuning'],

@@ -142,7 +142,7 @@ print(f"simulated           = {sick[positive].mean():.3f}")
 # GaussianNB = Bayes' theorem with Gaussian likelihoods
 X, y = load_iris(return_X_y=True)
 nb = GaussianNB().fit(X, y)
-x0 = X[[60]]
+x0 = X[[70]]
 lik = np.prod(np.exp(-(x0 - nb.theta_) ** 2 / (2 * nb.var_)) / np.sqrt(2 * np.pi * nb.var_), axis=1)
 post = lik * nb.class_prior_ / np.sum(lik * nb.class_prior_)
 print("manual posterior :", np.round(post, 4))
@@ -484,22 +484,22 @@ print(stats.binomtest(k=180, n=200, p=0.85))`,
     example: 'A kirana-delivery startup forecasts how many units of a niche product sell per store per day (mean 1.3). A normal-loss regression predicts negative values for some stores; switching to `HistGradientBoostingRegressor(loss="poisson")` gives non-negative, better-calibrated count forecasts.',
     code: String.raw`import numpy as np
 from scipy import stats
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.linear_model import LinearRegression, PoissonRegressor
 from sklearn.metrics import mean_poisson_deviance
 
 d = stats.poisson(4)
 print(f"P(0)={d.pmf(0):.4f}  P(4)={d.pmf(4):.4f}  P(K>=10)={d.sf(9):.4f}  mean=var={d.var()}")
 
-# Count target whose rate depends on a feature
+# Count target whose rate depends on a feature: rate = exp(-1 + 1.5 x)
 rng = np.random.default_rng(42)
 X = rng.uniform(0, 2, size=(4000, 1))
-y = rng.poisson(np.exp(0.2 + 0.8 * X[:, 0]))
+y = rng.poisson(np.exp(-1.0 + 1.5 * X[:, 0]))
 Xtr, Xte, ytr, yte = X[:3000], X[3000:], y[:3000], y[3000:]
-for loss in ["squared_error", "poisson"]:
-    m = HistGradientBoostingRegressor(loss=loss, random_state=42).fit(Xtr, ytr)
-    pred = np.clip(m.predict(Xte), 1e-6, None)
-    print(f"{loss:13s} min pred={m.predict(Xte).min():.3f} Poisson deviance={mean_poisson_deviance(yte, pred):.4f}")`,
-    output: 'Prints P(0) ≈ 0.0183, P(4) ≈ 0.1954, P(K ≥ 10) ≈ 0.0081 and mean = variance = 4, then compares squared-error and Poisson losses on a simulated count target, reporting each model’s minimum prediction and Poisson deviance (the Poisson-loss model’s predictions stay positive).',
+for name, m in [("linear (squared error)", LinearRegression()), ("Poisson regression", PoissonRegressor(alpha=0))]:
+    pred = m.fit(Xtr, ytr).predict(Xte)
+    dev = mean_poisson_deviance(yte, np.clip(pred, 1e-6, None))
+    print(f"{name:22s} min pred={pred.min():.3f}  Poisson deviance={dev:.4f}")`,
+    output: 'Prints P(0) ≈ 0.0183, P(4) ≈ 0.1954, P(K ≥ 10) ≈ 0.0081 and mean = variance = 4, then compares a plain linear regression with a Poisson regression on a simulated count target: the linear model predicts negative counts for some rows and has a worse Poisson deviance, while the Poisson model’s predictions stay positive.',
     pitfalls: [
       'Using squared-error regression for small counts (can predict negatives).',
       'Ignoring over-dispersion — check variance vs mean first.',

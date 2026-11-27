@@ -445,7 +445,7 @@ rules = association_rules(itemsets, num_itemsets=len(df), metric="lift", min_thr
 rules = rules[rules["confidence"] >= 0.6].sort_values("lift", ascending=False)
 cols = ["antecedents", "consequents", "support", "confidence", "lift"]
 print(rules[cols].head(8).round(2).to_string(index=False))`,
-    output: 'A table of rules such as {sugar} → {tea} and {jam} → {bread, butter} with support, confidence ≥ 0.6 and lift well above 1.',
+    output: 'A table of rules sorted by lift, led by {rice} → {dal} (lift 6.0) and {sugar} → {tea} (confidence 1.0, lift 3.0).',
     pitfalls: [
       'Ranking by confidence alone — {anything} → {milk} has high confidence just because milk is in every second basket. Always check lift.',
       'min_support too low → millions of rules; too high → only obvious staples.',
@@ -497,7 +497,7 @@ for _ in range(3000):
 df = pd.DataFrame(rows)
 
 t0 = time.time()
-freq = apriori(df, min_support=0.03, use_colnames=True)
+freq = apriori(df, min_support=0.03, use_colnames=True, max_len=2)   # pairs only, for readable combos
 print(f"{len(freq)} frequent itemsets in {time.time() - t0:.2f}s")
 rules = association_rules(freq, num_itemsets=len(df), metric="lift", min_threshold=1.3)
 print(rules.sort_values("lift", ascending=False)[["antecedents", "consequents", "support", "confidence", "lift"]].head(5).round(2).to_string(index=False))`,

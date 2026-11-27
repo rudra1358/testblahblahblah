@@ -62,7 +62,7 @@ for cutoff in range(300, 358, 7):
     fc = train.iloc[-7:].values            # same as last week
     errors.append(np.mean(np.abs(test.values - fc)))
 print("Seasonal-naive backtest MAE:", round(np.mean(errors), 2))`,
-    output: 'Shows the trend rising from about 200 to about 270, the weekday seasonal effects (weekends +15 to +20), and the backtest MAE (about 7) of a seasonal-naive forecast over several rolling origins.',
+    output: 'Shows the trend rising from about 200 to about 270, the weekday seasonal effects (weekends +15 to +20), and the backtest MAE (about 5) of a seasonal-naive forecast over several rolling origins.',
     pitfalls: [
       'Using `train_test_split(shuffle=True)` — the model trains on the future and test scores look unrealistically good.',
       'Computing rolling features with the current value included (`rolling(7).mean()` without `shift(1)`), which leaks the target.',
@@ -132,7 +132,7 @@ adf_report(y, "raw")
 adf_report(y.diff(), "1st difference")
 print("Rolling-mean drift (first vs last 50 days):",
       round(y.iloc[:50].mean(), 1), "->", round(y.iloc[-50:].mean(), 1))`,
-    output: 'The raw random walk has a large ADF p-value (non-stationary); after one difference the p-value is ~0.0000 (stationary). The rolling mean drifts by about 200 units, confirming the trend.',
+    output: 'The raw random walk has a large ADF p-value (non-stationary); after one difference the p-value is ~0.0000 (stationary). The mean drifts from about 514 to 683, confirming the trend.',
     pitfalls: [
       'Reading the ADF p-value backwards — a LARGE p-value means you could NOT show stationarity.',
       'Differencing twice "to be safe"; over-differencing creates artificial negative autocorrelation.',
@@ -197,7 +197,7 @@ for cutoff in range(140, 210 - h + 1, h):          # rolling origin
         scores[k].append(mean_absolute_error(test, fc))
 for k, v in scores.items():
     print(f"{k:<15} backtest MAE = {np.mean(v):6.2f}")`,
-    output: 'Prints backtest MAE for each baseline; seasonal-naive is clearly best (around 8–10) because the weekly pattern dominates, while naive and drift are much worse (around 15–20).',
+    output: 'Prints backtest MAE for each baseline; seasonal-naive is clearly best (about 6) because the weekly pattern dominates, while naive and drift are much worse (about 26).',
     pitfalls: [
       'Skipping the baseline and celebrating a model that is actually worse than "same as last week".',
       'Comparing a model evaluated on one period with a baseline evaluated on another — use identical backtest folds.',
@@ -286,7 +286,7 @@ print(f"alpha={p['smoothing_level']:.3f} beta={p['smoothing_trend']:.3f} "
 print("Holt-Winters MAE   :", round(mean_absolute_error(test, fc), 2))
 snaive = np.tile(train.iloc[-7:].values, 4)
 print("Seasonal-naive MAE :", round(mean_absolute_error(test, snaive), 2))`,
-    output: 'Prints the fitted α, β, γ and damping φ, then the 28-day test MAE of Holt-Winters (around 6–8) versus seasonal-naive (around 10–12) — the trend component gives Holt-Winters the edge.',
+    output: 'Prints the fitted α, β, γ and damping φ, then the 28-day test MAE of Holt-Winters (about 5) versus seasonal-naive (about 11) — the trend component gives Holt-Winters the edge.',
     pitfalls: [
       'Using multiplicative seasonality on data containing zeros (division by zero / failed fit).',
       'Undamped linear trends producing absurd long-horizon forecasts (sales growing forever).',
@@ -367,31 +367,37 @@ print("Seasonal-naive MAE :", round(mean_absolute_error(test, snaive), 2))`,
 import pandas as pd
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.stats.diagnostic import acorr_ljungbox
-from sklearn.metrics import mean_absolute_error
 
 rng = np.random.default_rng(42)
 n = 300
 e = rng.normal(0, 5, n)
 dy = np.zeros(n)
-for t in range(1, n):                       # AR(1) process in the differences
+for t in range(1, n):                       # AR(1) dynamics in the daily changes
     dy[t] = 0.6 * dy[t - 1] + e[t] + 0.5
 y = pd.Series(1000 + np.cumsum(dy), index=pd.date_range("2024-01-01", periods=n, freq="D"))
 
-train, test = y.iloc[:-14], y.iloc[-14:]
-best = None
-for p in range(3):
-    for q in range(3):
-        res = ARIMA(train, order=(p, 1, q), trend="t").fit()
-        if best is None or res.aic < best[1].aic:
-            best = ((p, 1, q), res)
-order, res = best
-print("Best order by AIC:", order, " AIC =", round(res.aic, 1))
-print("Ljung-Box p-value on residuals:", round(acorr_ljungbox(res.resid, lags=[10])["lb_pvalue"].iloc[0], 3))
-fc = res.get_forecast(14)
-print("ARIMA MAE :", round(mean_absolute_error(test, fc.predicted_mean), 2))
-print("Naive MAE :", round(mean_absolute_error(test, np.repeat(train.iloc[-1], 14)), 2))
-print("First 80% interval:", fc.conf_int(alpha=0.2).iloc[0].round(1).tolist())`,
-    output: 'Selects an order close to (1,1,0) by AIC, shows a Ljung-Box p-value above 0.05 (residuals are white noise), compares 14-day MAE of ARIMA against naive, and prints the first 80% prediction interval.',
+# 1) Choose the order on the first 240 days by AIC
+train = y.iloc[:240]
+cands = [(0, 1, 0), (1, 1, 0), (2, 1, 0), (0, 1, 1), (1, 1, 1)]
+fits = {o: ARIMA(train, order=o, trend="t").fit() for o in cands}
+for o, r in fits.items():
+    print(o, "AIC =", round(r.aic, 1))
+order = min(fits, key=lambda o: fits[o].aic)
+res = fits[order]
+print("Chosen order:", order, "| phi_1 =", round(res.params.get("ar.L1", float("nan")), 2))
+print("Ljung-Box p (lag 10):", round(acorr_ljungbox(res.resid.iloc[1:], lags=[10])["lb_pvalue"].iloc[0], 3))
+
+# 2) Rolling-origin backtest, horizon 3 days
+h, arima_err, naive_err = 3, [], []
+for cutoff in range(240, n - h + 1, 3):
+    fit = ARIMA(y.iloc[:cutoff], order=order, trend="t").fit()
+    fc = fit.forecast(h)
+    actual = y.iloc[cutoff:cutoff + h].values
+    arima_err.append(np.mean(np.abs(actual - fc.values)))
+    naive_err.append(np.mean(np.abs(actual - y.iloc[cutoff - 1])))
+print(f"Backtest MAE  ARIMA = {np.mean(arima_err):.2f}   naive = {np.mean(naive_err):.2f}")
+print("80% interval for next day:", res.get_forecast(1).conf_int(alpha=0.2).round(1).values[0])`,
+    output: 'Prints AIC for five candidate orders (AIC picks a low-order AR model such as (2,1,0), close to the true AR(1) dynamics), a Ljung-Box p-value around 0.4 (residuals look like white noise), a rolling-origin 3-day backtest where ARIMA beats naive (MAE ≈ 6.8 vs 7.8), and an 80% interval for the next day.',
     pitfalls: [
       'Fitting on a non-stationary series with d = 0 (forecasts look sensible but intervals are wrong).',
       'Choosing p and q by test-set error instead of AIC + residual checks — leaks test information.',
@@ -489,7 +495,7 @@ fc = res.get_forecast(14, exog=test_X).predicted_mean
 print("SARIMAX MAPE        :", round(100 * mean_absolute_percentage_error(test_y, fc), 1), "%")
 snaive = np.tile(train_y.iloc[-7:].values, 2)
 print("Seasonal-naive MAPE :", round(100 * mean_absolute_percentage_error(test_y, snaive), 1), "%")`,
-    output: 'Recovers a promotion uplift close to the true 60 units/day and shows SARIMAX MAPE (around 4–6%) well below seasonal-naive MAPE (around 20%+), because the naive method cannot anticipate promotions.',
+    output: 'Recovers a promotion uplift close to the true 60 units/day and shows SARIMAX MAPE (about 2%) far below seasonal-naive MAPE (about 18%), because the naive method cannot anticipate promotions.',
     pitfalls: [
       'Using regressors whose future values you will not know at forecast time (e.g. actual footfall) — the backtest looks great but production fails.',
       'Setting s = 365 on daily data — extremely slow; use Fourier terms as exog instead.',
@@ -673,7 +679,7 @@ print(performance_metrics(cv)[["horizon", "mae", "mape"]].tail(3))`,
 import pandas as pd
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.metrics import mean_absolute_error
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import GradientBoostingRegressor  # LightGBM works the same way
 
 rng = np.random.default_rng(42)
 idx = pd.date_range("2023-01-01", periods=600, freq="D")
@@ -696,13 +702,13 @@ X, y = df.drop(columns="sales"), df["sales"]
 tscv = TimeSeriesSplit(n_splits=5, test_size=28)
 model_mae, naive_mae = [], []
 for tr, te in tscv.split(X):
-    model = HistGradientBoostingRegressor(max_iter=300, learning_rate=0.05, random_state=42)
+    model = GradientBoostingRegressor(n_estimators=300, learning_rate=0.05, max_depth=3, random_state=42)
     model.fit(X.iloc[tr], y.iloc[tr])
     model_mae.append(mean_absolute_error(y.iloc[te], model.predict(X.iloc[te])))
     naive_mae.append(mean_absolute_error(y.iloc[te], X["lag_7"].iloc[te]))
 print("Fold MAEs (GBM):", np.round(model_mae, 2))
 print(f"Mean MAE  GBM = {np.mean(model_mae):.2f}   seasonal-naive = {np.mean(naive_mae):.2f}")`,
-    output: 'Prints per-fold MAE of the gradient-boosting model across 5 TimeSeriesSplit folds and the mean MAE versus seasonal-naive (lag 7); the model is clearly better (roughly 7–9 vs 25+) because it uses promotions and calendar features.',
+    output: 'Prints per-fold MAE of the gradient-boosting model across 5 TimeSeriesSplit folds and the mean MAE versus seasonal-naive (lag 7); the model is clearly better (about 8 vs 15) because it uses promotions and calendar features.',
     pitfalls: [
       '`df["sales"].rolling(7).mean()` without shift — includes today\'s sales in its own feature (leakage).',
       'Using lag 1 features for a 7-day-ahead forecast — at prediction time yesterday\'s actual is unknown for days 2–7.',

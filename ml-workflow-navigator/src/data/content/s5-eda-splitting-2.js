@@ -167,7 +167,7 @@ smote = make_imb_pipeline(StandardScaler(), SMOTE(random_state=42), LogisticRegr
 for name, pipe in [("no resampling", plain), ("SMOTE in pipeline", smote)]:
     s = cross_val_score(pipe, X, y, cv=cv, scoring="average_precision")
     print(f"{name:18s} PR-AUC = {s.mean():.3f} ± {s.std():.3f}")`,
-    output: 'Shows every validation fold with the same number of positives (about 30). Then reports PR-AUC for logistic regression with and without SMOTE. Because SMOTE sits inside the imblearn pipeline, synthetic samples are created only from the training folds, so the validation folds stay real and the comparison is fair. Note that SMOTE does not necessarily improve PR-AUC — that is a finding worth reporting, not a failure.',
+    output: 'Shows every validation fold with almost the same number of positives (33 or 34). Then reports PR-AUC for logistic regression with and without SMOTE. Because SMOTE sits inside the imblearn pipeline, synthetic samples are created only from the training folds, so the validation folds stay real and the comparison is fair. Note that SMOTE does not necessarily improve PR-AUC — that is a finding worth reporting, not a failure.',
     pitfalls: [
       'Applying SMOTE to the whole dataset before CV — synthetic neighbours of validation rows leak into training.',
       'Reporting accuracy with stratified CV on imbalanced data.',
@@ -220,7 +220,7 @@ loo = cross_val_score(pipe, X, y, cv=LeaveOneOut())
 skf = cross_val_score(pipe, X, y, cv=StratifiedKFold(5, shuffle=True, random_state=42))
 print(f"LOOCV: {len(loo)} fits, accuracy = {loo.mean():.3f}")
 print(f"5-fold: {len(skf)} fits, accuracy = {skf.mean():.3f} ± {skf.std():.3f}")
-print("Each LOO fold score is 0 or 1:", sorted(set(loo)))`,
+print("Each LOO fold score is 0 or 1:", sorted(set(loo.tolist())))`,
     output: 'Prints 50 fits for LOOCV with its accuracy and 5 fits for stratified 5-fold with mean ± std. The two estimates are close; each individual LOO score is either 0 or 1 because each fold contains a single row, which is why per-fold spread is not meaningful for LOOCV.',
     pitfalls: [
       'Using LOOCV on large datasets and waiting hours for little benefit.',
@@ -273,7 +273,7 @@ scores = cross_val_score(LinearRegression(), X, y, cv=lpo, scoring="neg_mean_squ
 print(f"Leave-2-Out MSE: {-scores.mean():.3f}")
 for n, p in [(100, 2), (100, 5), (1000, 3)]:
     print(f"n={n}, p={p}: {comb(n, p):,} splits")`,
-    output: 'Prints 190 splits for 20 rows, the average MSE across them (close to the noise variance of 0.25), and shows how quickly the number of splits grows — 4,950 for n=100, p=2; about 75 million for n=100, p=5; about 166 million for n=1000, p=3.',
+    output: 'Prints 190 splits for 20 rows, the average MSE across them (a small value, of the same order as the noise variance of 0.25 — with 20 rows the estimate itself is noisy), and shows how quickly the number of splits grows — 4,950 for n=100, p=2; about 75 million for n=100, p=5; about 166 million for n=1000, p=3.',
     pitfalls: [
       'Launching Leave-P-Out without checking `get_n_splits` first.',
       'Treating the many overlapping fold scores as independent when computing uncertainty.',
@@ -329,7 +329,7 @@ print(f"Single 5-fold runs over 10 seeds: min={min(single):.3f}, max={max(single
 rskf = RepeatedStratifiedKFold(n_splits=5, n_repeats=10, random_state=42)
 scores = cross_val_score(pipe, X, y, cv=rskf)
 print(f"Repeated 5x10: {len(scores)} fits, mean accuracy = {scores.mean():.3f}")`,
-    output: 'The single 5-fold estimates vary by a few accuracy points depending only on the seed. The repeated 5×10 estimate averages 50 fits into one number that sits in the middle of that range and barely changes if you change its own seed.',
+    output: 'The single 5-fold estimates vary by about two accuracy points depending only on the seed — enough to flip a close model comparison. The repeated 5×10 estimate averages 50 fits into one number within that range that changes much less if you change its own seed.',
     pitfalls: [
       'Computing a confidence interval as std/√(R·K), which is far too narrow.',
       'Repeating a leaky splitter (e.g. shuffled K-Fold on time series) and trusting it more because it was repeated.',
@@ -383,7 +383,7 @@ print(f"K-Fold R^2 (stores leak):      {kf.mean():.3f}")
 print(f"GroupKFold R^2 (new stores):   {gkf.mean():.3f}")
 tr, va = next(GroupKFold(n_splits=5).split(X, y, groups))
 print("Stores in both train and validation:", len(set(groups[tr]) & set(groups[va])))`,
-    output: 'Ordinary K-Fold gives a high R² because the forest identifies each store from its almost-constant size value and memorises its sales level. GroupKFold gives a noticeably lower R² — the honest performance for a new store, where only the size attribute and promotions are informative. The overlap check prints 0.',
+    output: 'Ordinary K-Fold gives a high R² because the forest identifies each store from its almost-constant size value and memorises its sales level. GroupKFold gives a far lower R² (here even slightly negative, i.e. worse than predicting the average) — the honest performance for a new store, where only the noisy size attribute and promotions are informative. The overlap check prints 0.',
     pitfalls: [
       'Passing `groups` to a splitter that ignores it (e.g. KFold) and assuming groups are respected.',
       'Leaving the entity ID or near-unique entity attributes as features.',

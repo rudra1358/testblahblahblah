@@ -69,7 +69,7 @@ for name, m in [("OLS", ols), ("Huber", huber)]:
     print(f"{name:5s} coef={np.round(m[-1].coef_, 2)}  MedAE={median_absolute_error(y_test, p):.2f}  "
           f"MAE={mean_absolute_error(y_test, p):.2f}")
 print("Training points flagged as outliers by Huber:", huber[-1].outliers_.sum())`,
-    output: 'Prints standardized coefficients for both models — OLS is biased by the outliers (and its intercept is shifted) — then a much lower median absolute error for Huber, and roughly 20–40 training points flagged as outliers.',
+    output: 'Prints standardized coefficients for both models — OLS is biased by the outliers (and its intercept is shifted) — then a much lower median absolute error for Huber (≈0.7 vs ≈3.4) and MAE, and roughly 100–150 training points flagged as outliers (the 5% injected ones plus some ordinary points just beyond the ε threshold).',
     pitfalls: [
       "Evaluating with RMSE on a test set full of outliers — the robust model can look worse; use MAE / median absolute error, or evaluate on clean points.",
       "Expecting robustness to bad feature values (leverage points).",
@@ -170,7 +170,7 @@ for q in [0.1, 0.5, 0.9]:
 
 lo, hi = models[0.1].predict([[4.0]])[0], models[0.9].predict([[4.0]])[0]
 print(f"4 km order: 80% interval ≈ {lo:.0f}–{hi:.0f} minutes")`,
-    output: 'Prints, for q = 0.1, 0.5 and 0.9, a coverage close to 0.10, 0.50 and 0.90 with the corresponding pinball loss, then an 80% delivery-time interval for a 4 km order (roughly 26–40 minutes).',
+    output: 'Prints, for q = 0.1, 0.5 and 0.9, a test-set coverage of roughly 0.09, 0.44 and 0.86 (close to the targets, with sampling noise) and the corresponding pinball loss, then an 80% delivery-time interval for a 4 km order of about 26–37 minutes.',
     pitfalls: [
       "Leaving sklearn's alpha at its default 1.0 — coefficients shrink towards zero unexpectedly.",
       "Judging a quantile model with RMSE — use the pinball loss and empirical coverage.",
@@ -467,7 +467,7 @@ X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, strati
 
 pipe = Pipeline([("scaler", StandardScaler()),
                  ("clf", LogisticRegression(max_iter=1000))])
-grid = {"clf__C": np.logspace(-3, 2, 11)}     # C = 1/lambda: small C = strong regularization
+grid = {"clf__C": np.logspace(-3, 2, 6)}     # C = 1/lambda: small C = strong regularization
 cv = StratifiedKFold(5, shuffle=True, random_state=42)
 search = GridSearchCV(pipe, grid, cv=cv, scoring="roc_auc").fit(X_train, y_train)
 model = search.best_estimator_
@@ -579,21 +579,21 @@ from sklearn.svm import LinearSVC
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import f1_score, roc_auc_score
 
-# High-dimensional data: 1,000 rows, 500 features, 40 informative
-X, y = make_classification(n_samples=1000, n_features=500, n_informative=40,
+# High-dimensional data: 800 rows, 300 features, 30 informative
+X, y = make_classification(n_samples=800, n_features=300, n_informative=30,
                            n_redundant=20, random_state=42)
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, stratify=y, random_state=42)
 
 pipe = make_pipeline(StandardScaler(), LinearSVC(max_iter=5000, random_state=42))
-search = GridSearchCV(pipe, {"linearsvc__C": np.logspace(-4, 1, 6)}, cv=5, scoring="f1")
+search = GridSearchCV(pipe, {"linearsvc__C": [1e-4, 1e-3, 1e-2, 1e-1, 1]}, cv=5, scoring="f1")
 search.fit(X_train, y_train)
 print(f"Best C = {search.best_params_['linearsvc__C']:.0e}, CV F1 = {search.best_score_:.3f}")
 print(f"Test F1 = {f1_score(y_test, search.predict(X_test)):.3f}")
 
 # LinearSVC has no predict_proba -> calibrate if you need probabilities
-cal = CalibratedClassifierCV(search.best_estimator_, cv=5).fit(X_train, y_train)
+cal = CalibratedClassifierCV(search.best_estimator_, cv=3).fit(X_train, y_train)
 print(f"Calibrated test ROC-AUC = {roc_auc_score(y_test, cal.predict_proba(X_test)[:, 1]):.3f}")`,
-    output: 'Prints the best C (usually a small value like 1e-3 here, i.e. strong regularization for 500 noisy features) with its CV F1 around 0.8, the test F1, and a ROC-AUC from the calibrated model.',
+    output: 'Prints the best C (usually a small value like 1e-3 here, i.e. strong regularization for 300 mostly noisy features) with its CV F1 around 0.75–0.8, the test F1, and a ROC-AUC around 0.85–0.9 from the calibrated model.',
     pitfalls: [
       "Forgetting that C is inverse regularization (like logistic regression).",
       "Using SVC(kernel='linear') on large data — it is far slower than LinearSVC.",
@@ -879,7 +879,7 @@ online = Perceptron(random_state=42)
 for start in range(0, 1600, 200):
     online.partial_fit(X[start:start + 200], y[start:start + 200], classes=[0, 1])
 print(f"Online perceptron accuracy on last 400 rows: {online.score(X[1600:], y[1600:]):.3f}")`,
-    output: 'Prints CV accuracy for the perceptron (high, but usually a bit below logistic regression) and logistic regression, then the hold-out accuracy of a perceptron trained online in batches of 200.',
+    output: 'Prints CV accuracy ≈ 0.89 for the perceptron versus ≈ 0.94 for logistic regression, then the hold-out accuracy (≈ 0.8) of a perceptron trained online in batches of 200 — a reminder that its result depends on the order of updates.',
     pitfalls: [
       "Expecting predict_proba — the perceptron does not provide it.",
       "Not shuffling / not scaling the data — convergence suffers.",
@@ -981,7 +981,7 @@ for start in range(0, len(X) - batch, batch):
     pa.partial_fit(Xb, yb, classes=[0, 1])
 print("F1 on each upcoming batch:", np.round(scores, 3))
 print(f"Mean streaming F1: {np.mean(scores):.3f}")`,
-    output: 'Prints the F1 score on each next batch of 500 examples (rising quickly after the first batches and then staying roughly stable around 0.75–0.85) and the mean streaming F1.',
+    output: 'Prints the F1 score on each upcoming batch of 500 examples (fluctuating around 0.67–0.75 because each noisy example can move the weights) and a mean streaming F1 of about 0.71 — compare this with a batch LinearSVC to see the price of pure online updates.',
     pitfalls: [
       "Evaluating a streaming model with random K-Fold — use test-then-train (prequential) evaluation over time.",
       "Using a large C with noisy labels — the model jumps around.",
