@@ -93,7 +93,7 @@ log_lo, log_hi = iqr_fences(np.log(train))                  # fences on the log 
 flag_log = (np.log(train) < log_lo) | (np.log(train) > log_hi)
 print("Flagged in train on log scale:", flag_log.sum())
 print("Largest flagged values (log rule):", sorted(train[flag_log].round(-2))[-5:])`,
-    output: "On the raw scale the fences flag a few dozen training orders — many are just the natural long tail of a log-normal distribution. On the log scale far fewer are flagged, and the largest of them are the injected ₹20,000–60,000 bulk orders. The same stored fences are applied to the test set, never recomputed on it.",
+    output: "On the raw scale the fences flag 43 of 800 training orders — most are just the natural long tail of a log-normal distribution. On the log scale only 13 are flagged, and the largest of them are the injected ₹20,000–60,000 bulk orders. The same stored fences are applied to the test set, never recomputed on it.",
     pitfalls: [
       "Recomputing fences on the test set or on each production batch.",
       "Applying 1.5·IQR to raw skewed data and deleting a big chunk of real customers.",
@@ -123,7 +123,7 @@ print("Largest flagged values (log rule):", sorted(train[flag_log].round(-2))[-5
     whenToAvoid: [
       "Skewed data (income, prices) — the threshold is meaningless.",
       "Many or large outliers — they inflate σ and mask each other.",
-      "Small samples: with n points, |z| can never exceed (n − 1)/√n, which is below 3 for n ≤ 10.",
+      "Small samples: with n points, |z| can never exceed √(n − 1), so with 10 or fewer points |z| > 3 is impossible.",
     ],
     pros: [
       "Very simple and widely understood.",
@@ -139,12 +139,12 @@ print("Largest flagged values (log rule):", sorted(train[flag_log].round(-2))[-5
       formulas: [
         { label: 'Z-score', tex: String.raw`z_i=\frac{x_i-\mu}{\sigma}` },
         { label: 'Flag rule', tex: String.raw`|z_i|>3` },
-        { label: 'Largest possible |z| in a sample of n', tex: String.raw`\max_i|z_i|\le\frac{n-1}{\sqrt{n}}` },
+        { label: 'Largest possible |z| in a sample of n (σ with ddof = 0)', tex: String.raw`\max_i|z_i|\le\sqrt{n-1}` },
       ],
       symbols: [[String.raw`\mu`, 'training mean'], [String.raw`\sigma`, 'training standard deviation'], ['n', 'sample size']],
       notes: 'Under a normal distribution P(|z| > 3) ≈ 0.27%, so even clean data with 1 lakh rows will have about 270 flagged points.',
     },
-    example: "A vaccine cold-chain operator logs fridge temperatures every minute (mean 4.0 °C, σ 0.5 °C, roughly normal). Readings with |z| > 3 (below 2.5 °C or above 5.5 °C) raise an alert. It works well across thousands of readings — but on a 10-reading daily summary, a broken 25 °C reading produced z = 2.85 and was never flagged, so the team switched to modified z-scores for small batches.",
+    example: "A vaccine cold-chain operator logs fridge temperatures every minute (mean 4.0 °C, σ 0.5 °C, roughly normal). Readings with |z| > 3 (below 2.5 °C or above 5.5 °C) raise an alert. It works well across thousands of readings — but on a 10-reading daily summary, a broken 25 °C reading produced z just under 3 and was never flagged, so the team switched to modified z-scores for small batches.",
     code: String.raw`import numpy as np
 
 rng = np.random.default_rng(42)
@@ -160,8 +160,8 @@ print("Test readings flagged (|z| > 3):", np.round(test[np.abs(z_test) > 3], 1))
 # Masking / small-sample problem
 small = np.array([4.1, 3.9, 4.0, 4.2, 3.8, 4.1, 4.0, 3.9, 4.2, 25.0])
 z_small = (small - small.mean()) / small.std()
-print(f"Max |z| among 10 readings incl. 25 °C: {np.abs(z_small).max():.2f}  (limit (n-1)/sqrt(n) = {9 / np.sqrt(10):.2f})")`,
-    output: "The training σ is inflated slightly by the two faults, yet with 800 points the −3 °C test reading is still flagged. In the 10-reading example the obvious 25 °C fault gets |z| = 2.85, which equals the theoretical maximum for n = 10 — the 3-sigma rule can never flag it.",
+print(f"Max |z| among 10 readings incl. 25 °C: {np.abs(z_small).max():.3f}  (limit sqrt(n-1) = {np.sqrt(9):.0f})")`,
+    output: "The training σ is inflated by the two faults (0.58 instead of 0.5), yet with 800 points the −3 °C test reading is still flagged — together with one genuine 2.2 °C reading, a reminder that 3-sigma rules also raise false alarms. In the 10-reading example the obvious 25 °C fault gets |z| ≈ 2.999, just below the theoretical maximum √(n − 1) = 3 — the |z| > 3 rule can never flag it.",
     pitfalls: [
       "Using z-scores on skewed money columns.",
       "Computing μ and σ including the test set.",
@@ -211,7 +211,7 @@ print(f"Max |z| among 10 readings incl. 25 °C: {np.abs(z_small).max():.2f}  (li
       symbols: [[String.raw`\tilde{x}`, 'training median'], ['MAD', 'median absolute deviation from the median'], ['0.6745', String.raw`the 75th percentile of the standard normal, so that for normal data MAD ≈ 0.6745·σ`]],
       notes: 'Dividing MAD by 0.6745 (equivalently multiplying by 1.4826) turns it into a robust estimate of σ.',
     },
-    example: "A pharmacy chain checks each store's daily sales of 300 SKUs. On one day a store reports 10 normal values around ₹4,000 and one ₹25,000 entry (a decimal-point error). The z-score of the bad value is only 2.85, but its modified z-score is above 100, so the data pipeline catches it before it reaches the demand-forecasting model.",
+    example: "A pharmacy chain checks each store's daily sales of 300 SKUs. On one day a store reports 10 normal values around ₹4,000 and one ₹25,000 entry (a decimal-point error). The z-score of the bad value is just under 3, but its modified z-score is above 90, so the data pipeline catches it before it reaches the demand-forecasting model.",
     code: String.raw`import numpy as np
 
 def fit_mad(x):
@@ -226,7 +226,7 @@ small = np.array([4.1, 3.9, 4.0, 4.2, 3.8, 4.1, 4.0, 3.9, 4.2, 25.0])
 z = (small - small.mean()) / small.std()
 med, mad = fit_mad(small)
 m = modified_z(small, med, mad)
-print("classic |z| max  :", np.abs(z).max().round(2), "-> flagged:", small[np.abs(z) > 3])
+print("classic |z| max  :", np.abs(z).max().round(3), "-> flagged:", small[np.abs(z) > 3])
 print("modified |M| max :", np.abs(m).max().round(1), "-> flagged:", small[np.abs(m) > 3.5])
 
 # Fit on training data, apply to new data
@@ -237,7 +237,7 @@ med, mad = fit_mad(train)
 print(f"robust sigma estimate = {mad / 0.6745:.1f}  vs plain std = {train.std():.1f}")
 new = np.array([95.0, 128.0, 150.0, 350.0])
 print("new values:", new, "-> |M| =", np.abs(modified_z(new, med, mad)).round(1))`,
-    output: "In the 10-reading batch the classic z-score flags nothing (max 2.85) while the modified z-score flags 25.0 with |M| far above 3.5. On the contaminated training set the robust σ estimate stays close to the true 10 while the ordinary std is inflated several-fold by the 3% errors. Of the new values, 150 and 350 exceed 3.5 and would be flagged; 95 and 128 would not.",
+    output: "In the 10-reading batch the classic z-score flags nothing (max ≈ 2.999) while the modified z-score flags 25.0 with |M| ≈ 94. On the contaminated training set the robust σ estimate (about 9.6) stays close to the true 10 while the ordinary std (about 44) is inflated four-fold by the 3% errors. Of the new values, 150 and 350 exceed 3.5 and would be flagged; 95 and 128 would not.",
     pitfalls: [
       "Forgetting the 0.6745 constant, which changes the meaning of the 3.5 cut-off.",
       "Dividing by a MAD of zero for columns dominated by one value.",
@@ -318,7 +318,7 @@ for name, pipe in [("plain", make_pipeline(LinearRegression())),
     slope = pipe.fit(X, y)[-1].coef_[0]
     print(f"{name:17s} CV R^2 = {r2:.3f}   slope = {slope:.2f} (true 3)")
 print("Learned limits:", np.round(make_pipeline(Winsorizer()).fit(X)[0].lo_, 2), np.round(make_pipeline(Winsorizer()).fit(X)[0].hi_, 2))`,
-    output: "The plain regression's slope is dragged far below the true 3 by the 2% inflated readings and its CV R² is poor. With the Winsorizer inside the pipeline (percentiles learned on each training fold), the slope moves much closer to 3 and CV R² improves substantially. The last line shows the learned 1st/99th percentile limits.",
+    output: "The plain regression's slope is dragged to about 0.4 (true 3) by the 2% inflated readings and its CV R² is only about 0.15. With the Winsorizer inside the pipeline (percentiles learned on each training fold), the slope recovers to about 2.65 and CV R² jumps to about 0.80. The last line shows the learned 1st/99th percentile limits.",
     pitfalls: [
       "Computing the percentiles on the full dataset before splitting.",
       "Using a stateless `FunctionTransformer` with `np.percentile` inside — it would recompute limits on every batch, including test data.",
@@ -397,7 +397,7 @@ for name, pipe in [("no capping", make_pipeline(StandardScaler(), LinearRegressi
     print(f"{name:12s} test MAE = ₹{mae:.0f}")
 capper = pipe[0]
 print(f"Learned caps (train): [{capper.lower_[0]:.1f}, {capper.upper_[0]:.1f}] km")`,
-    output: "Without capping, the 1% of 300–900 km glitches flatten the per-km slope, so the test MAE is large. With the IQRCapper fitted on training data inside the pipeline, the glitches are pulled down to the upper fence (around 35 km) and the test MAE drops sharply. The learned caps are printed; the lower fence is negative, so effectively only the upper cap applies.",
+    output: "Without capping, the 1% of 300–900 km glitches flatten the per-km slope, so the test MAE is about ₹78. With the IQRCapper fitted on training data inside the pipeline, the glitches are pulled down to the upper fence (about 29 km) and the test MAE drops to about ₹21. The learned caps are printed; the lower fence is negative, so effectively only the upper cap applies.",
     pitfalls: [
       "Computing caps on all data, or recomputing them on test data.",
       "Capping with a stateless function inside the pipeline (limits change per batch).",
@@ -466,7 +466,7 @@ for name, (Xf, yf) in {"all rows": (X_train, y_train), "trimmed": (X_train[keep]
     model = LinearRegression().fit(Xf, yf)
     mae = np.abs(model.predict(X_test[clean_test]) - y_test[clean_test]).mean()
     print(f"{name:8s} slope = {model.coef_[0]:.2f} (true 8)   MAE on genuine test rents = ₹{mae:,.0f}")`,
-    output: "The rent-per-sqft fences flag roughly the same number of training rows as there are true typos. Trained on all rows, the slope is badly inflated and the MAE on genuine test rents is large; trained on the trimmed data, the slope is close to the true 8 and the error drops several-fold. The test set itself was never trimmed — typos there would be caught by input validation.",
+    output: "The rent-per-sqft fences flag 46 training rows against 37 true typos — a few genuine but unusual rents are caught too, which is why flagged rows should be inspected before deletion. Trained on all rows, the slope is inflated to about 11 and the MAE on genuine test rents is about ₹3,600; trained on the trimmed data, the slope is about 7.95 (true 8) and the error drops roughly three-fold to about ₹1,200. The test set itself was never trimmed — typos there would be caught by input validation.",
     pitfalls: [
       "Trimming the test set, which makes scores look better than reality.",
       "Deleting real high-value customers or rare events as “outliers”.",
@@ -541,7 +541,7 @@ for name, pipe in models.items():
     per_year = reg.coef_[0] / scaler.scale_[0]                  # back to ₹ per year of age
     med_err = np.median(np.abs(pipe.predict(X_test) - y_test))
     print(f"{name:21s} ₹/year of vehicle age = {per_year:8,.0f} (true 3,000)   median abs error = ₹{med_err:,.0f}")`,
-    output: "Ordinary least squares is pulled by the 5% huge claims: the per-year effect is distorted and the intercept is inflated, so typical claims are badly over-predicted (large median absolute error). Huber regression on robust-scaled features recovers a per-year effect near ₹3,000 and a much smaller median error for typical claims, while still training on every row.",
+    output: "Ordinary least squares is pulled by the 5% huge claims: the per-year effect is off (about ₹2,600) and the intercept is inflated, so typical claims are over-predicted by about ₹58,000 (median absolute error). Huber regression on robust-scaled features recovers about ₹3,000 per year and a median error of about ₹6,000 for typical claims, while still training on every row.",
     pitfalls: [
       "Assuming `RobustScaler` removes outliers — it only centres and scales robustly; the extreme values remain extreme.",
       "Using tree models with squared-error loss and expecting robustness to extreme **targets**.",
