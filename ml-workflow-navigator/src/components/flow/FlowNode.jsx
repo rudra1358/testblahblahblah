@@ -17,6 +17,8 @@ const handles = (
     <Handle type="source" position={Position.Bottom} id="bl" className="h" style={{ left: 16 }} />
     <Handle type="source" position={Position.Top} id="ts" className="h" style={{ left: '35%' }} />
     <Handle type="target" position={Position.Top} id="tt" className="h" style={{ left: '65%' }} />
+    <Handle type="source" position={Position.Left} id="ls" className="h" />
+    <Handle type="target" position={Position.Right} id="rt" className="h" /> 
   </>
 );
 

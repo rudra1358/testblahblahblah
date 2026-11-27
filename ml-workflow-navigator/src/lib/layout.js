@@ -7,7 +7,10 @@
  *    branch never reshuffles unrelated parts of the chart.
  *
  * Rules:
- *  - Stages are laid out left-to-right on a "spine".
+ *  - Stages are stacked top-to-bottom on a vertical "spine" (a trunk), each stage's
+ *    subtree hanging below it, all centred on the same axis (x = 0) like a tree.
+ *  - Spine edges between expanded stages are routed through a "lane" left of the
+ *    subtree so they never cut across child nodes.
  *  - A container whose visible children are all leaves is drawn as an indented COLUMN
  *    (compact list, like a file tree).
  *  - Otherwise children are drawn as a ROW under the parent (fan-out). Decision nodes
@@ -43,12 +46,13 @@ const ROW_GAP = 34;
 const ROW_GAP_DECISION = 46;
 const V_GAP = 56;
 const V_GAP_DECISION = 92; // room for branch labels
-const STAGE_GAP = 120;
+const STAGE_GAP = 90;   // vertical gap between one stage's subtree and the next stage
+const LANE_PAD = 48;    // distance of the spine/feedback lanes from the widest node
 
 /**
  * @param {(id:string)=>boolean} isVisible  node passes mode filter
  * @param {Set<string>} expanded            expanded container ids
- * @returns {{ positions: Record<string,{x:number,y:number,w:number,h:number}>, treeEdges: Array, layoutMode: Record<string,'row'|'column'> }}
+ * @returns {{ positions: Record<string,{x:number,y:number,w:number,h:number}>, treeEdges: Array, layoutMode: Record<string,'row'|'column'>, rightLaneX: number }}
  */
 export function computeLayout(isVisible, expanded) {
   const positions = {};
@@ -109,18 +113,30 @@ export function computeLayout(isVisible, expanded) {
     };
   }
 
-  // spine: start node, then stages left to right
+  // spine: start node on top, then stages stacked downward, centred on x = 0
   const startSize = nodeSize(GRAPH.nodes.start);
-  positions.start = { x: 0, y: 8, ...startSize };
-  let x = startSize.w + STAGE_GAP;
+  positions.start = { x: -startSize.w / 2, y: 0, ...startSize };
+  let y = startSize.h + STAGE_GAP * 0.6;
   let prev = 'start';
+  let prevLeft = -startSize.w / 2; // left edge of the previous stage's subtree
+  let prevExpanded = false;
   for (const s of GRAPH.stages) {
     const box = measure(s.id);
-    box.place(x, 0);
-    // align stage nodes on the spine: stage node sits at the top-centre of its column
-    treeEdges.push({ source: prev, target: s.id, mode: 'spine' });
+    box.place(-box.w / 2, y);
+    const stageW = positions[s.id].w;
+    if (prevExpanded) {
+      // go around the previous subtree on its left side
+      const laneX = Math.min(prevLeft, -stageW / 2) - LANE_PAD;
+      treeEdges.push({ source: prev, target: s.id, mode: 'spine', laneX, side: 'left' });
+    } else {
+      treeEdges.push({ source: prev, target: s.id, mode: 'spine' }); // straight down
+    }
     prev = s.id;
-    x += box.w + STAGE_GAP;
+    prevLeft = -box.w / 2;
+    prevExpanded = visibleChildren(s.id).length > 0;
+    y += box.h + STAGE_GAP;
   }
-  return { positions, treeEdges, layoutMode };
+  // lane for back-edges (feedback loop) on the right of everything
+  const rightLaneX = Math.max(...Object.values(positions).map((p) => p.x + p.w)) + LANE_PAD;
+  return { positions, treeEdges, layoutMode, rightLaneX };
 }

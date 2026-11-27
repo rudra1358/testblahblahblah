@@ -10,6 +10,7 @@ import { ReactFlow, Background, MiniMap, Controls, ControlButton, useReactFlow, 
 import { Maximize2, Minimize2, LocateFixed, ScanSearch } from 'lucide-react';
 import FlowNode from './FlowNode.jsx';
 import BranchEdge from './BranchEdge.jsx';
+import LaneEdge from './LaneEdge.jsx';
 import WelcomeCard from './WelcomeCard.jsx';
 import { GRAPH, ancestorsOf, contentIdOf } from '../../data/flow/graph.js';
 import { SPINE_FEEDBACK } from '../../data/flow/structure.js';
@@ -17,7 +18,7 @@ import { computeLayout } from '../../lib/layout.js';
 import { useApp } from '../../state/AppState.jsx';
 
 const nodeTypes = { flow: FlowNode };
-const edgeTypes = { branch: BranchEdge };
+const edgeTypes = { branch: BranchEdge, lane: LaneEdge };
 const stageColor = (stageId) => GRAPH.stages.find((s) => s.id === stageId)?.color || '#94a3b8';
 const CONTAINER_IDS = Object.values(GRAPH.nodes).filter((n) => n.children.length).map((n) => n.id);
 const shorten = (s, n = 36) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
@@ -39,7 +40,7 @@ export default function FlowView() {
     [mode, revealed],
   );
 
-  const { positions, treeEdges } = useMemo(() => computeLayout(isVisible, expanded), [isVisible, expanded]);
+  const { positions, treeEdges, rightLaneX } = useMemo(() => computeLayout(isVisible, expanded), [isVisible, expanded]);
 
   /** nearest visible ancestor-or-self (so links to collapsed parts still point somewhere) */
   const visibleProxy = useCallback((id) => {
@@ -101,7 +102,8 @@ export default function FlowView() {
         style: { stroke: e.mode === 'spine' ? 'var(--spine)' : stageColor(t.stage) },
         markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: e.mode === 'spine' ? 'var(--spine)' : stageColor(t.stage) },
       };
-      if (e.mode === 'spine') Object.assign(base, { sourceHandle: 'r', targetHandle: 'l' });
+      if (e.mode === 'spine' && e.laneX != null) Object.assign(base, { type: 'lane', sourceHandle: 'ls', targetHandle: 'l', data: { laneX: e.laneX } });
+      else if (e.mode === 'spine') Object.assign(base, { sourceHandle: 'b', targetHandle: 't' });
       else if (e.mode === 'column') Object.assign(base, { sourceHandle: 'bl', targetHandle: 'l', pathOptions: { borderRadius: 8 } });
       else Object.assign(base, { sourceHandle: 'b', targetHandle: 't' });
       if (t.branchLabel && GRAPH.nodes[e.source].kind === 'decision') {
@@ -115,9 +117,9 @@ export default function FlowView() {
     for (const f of SPINE_FEEDBACK) {
       if (positions[f.from] && positions[f.to]) {
         out.push({
-          id: `fb-${f.from}-${f.to}`, source: f.from, target: f.to, sourceHandle: 'ts', targetHandle: 'tt',
-          type: 'smoothstep', label: f.label, className: 'edge edge-feedback', animated: true,
-          pathOptions: { offset: 60, borderRadius: 18 },
+          id: `fb-${f.from}-${f.to}`, source: f.from, target: f.to, sourceHandle: 'r', targetHandle: 'rt',
+          type: 'lane', className: 'edge edge-feedback', animated: true,
+          data: { laneX: rightLaneX, label: f.label },
           markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--accent)' },
         });
       }
@@ -138,7 +140,7 @@ export default function FlowView() {
       }
     }
     return out;
-  }, [treeEdges, hl, selected, positions, visibleProxy]);
+  }, [treeEdges, hl, selected, positions, visibleProxy, rightLaneX]);
 
   // ---------- keep clicked node still after expand/collapse ----------
   useEffect(() => {
