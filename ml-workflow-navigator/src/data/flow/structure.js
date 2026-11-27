@@ -454,7 +454,6 @@ const s5 = [
                 B('No — balanced', 'stratified-split', 'Stratifying is still a safe default.'),
               ])),
             B('Regression', 'kfold', 'Plain (shuffled) K-Fold; optionally stratify on binned target.'),
-            B('Very small dataset (a few hundred rows)', 'repeated-kfold', 'Repeat CV to reduce variance of the estimate.'),
           ])),
       ])),
   ]),
@@ -467,6 +466,12 @@ const s5 = [
     T('time-based-split', 'Time-based splitting'),
   ]),
   G('s5-cv', 'Cross-validation', [
+    D('dec-dataset-size', 'Is the dataset very small?', [
+      B('Yes — a few hundred rows or fewer', 'repeated-kfold', 'One K-Fold run is noisy on tiny data; repeat it with different shuffles (keep stratification / groups).'),
+      B('Tiny (dozens of rows) and a cheap model', 'loocv', 'Leave-One-Out uses almost all data for training each time — but its estimate has high variance.'),
+      B('Also tuning hyperparameters on small data', 'nested-cv', 'Tuning and scoring on the same folds is optimistic; nested CV separates them.'),
+      B('No — thousands of rows or more', 'cross-validation', 'A single 5- or 10-fold CV (with the right splitter) is enough.'),
+    ]),
     T('cross-validation', 'Cross-validation'),
     T('kfold', 'K-Fold'),
     T('stratified-kfold', 'Stratified K-Fold'),

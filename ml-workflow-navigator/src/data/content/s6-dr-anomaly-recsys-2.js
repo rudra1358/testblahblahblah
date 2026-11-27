@@ -76,7 +76,7 @@ for name, det in detectors.items():
 lof = LocalOutlierFactor(n_neighbors=20, contamination=0.02).fit(X)
 s = -lof.negative_outlier_factor_
 print(f"{'LOF':17s} P@40={precision_at_k(y, s, 40):.2f}  PR-AUC={average_precision_score(y, s):.2f}  ROC-AUC={roc_auc_score(y, s):.2f}")`,
-    output: 'Prints precision@40, PR-AUC and ROC-AUC for four detectors on data with 2 % injected anomalies; all score high here because the anomalies are well separated.',
+    output: 'Prints precision@40, PR-AUC and ROC-AUC for four detectors on data with 2 % injected anomalies. Isolation Forest, Elliptic Envelope and LOF reach P@40 ≈ 0.9; One-Class SVM has a high ROC-AUC but a much lower P@40, because with the RBF kernel all far-away points get near-identical scores (ties) — a reminder to check top-k metrics, not just ROC-AUC.',
     pitfalls: [
       'Reporting accuracy — predicting "normal" for everything is 99 % accurate.',
       'Using hard `predict` labels from a guessed contamination instead of ranking by score.',
@@ -142,7 +142,7 @@ top_k = np.argsort(score)[::-1][:k]
 print(f"Precision@{k}: {y[top_k].mean():.2f}   Recall@{k}: {y[top_k].sum() / y.sum():.2f}")
 print("PR-AUC:", round(average_precision_score(y, score), 3), " (base rate 0.01)")
 print("Score range normal vs fraud:", score[y == 0].mean().round(3), score[y == 1].mean().round(3))`,
-    output: 'Prints precision@100 and recall@100 (both high, ~0.5 / ~1.0), a PR-AUC near 1 compared with a 0.01 base rate, and shows average scores ≈0.4 for normal vs ≈0.7 for fraud rows.',
+    output: 'Prints precision@100 ≈ 0.50 (all 50 frauds are in the top 100, so recall@100 = 1.0), a PR-AUC near 1 against a 0.01 base rate, and average scores ≈ 0.43 for normal vs ≈ 0.83 for fraud rows.',
     pitfalls: [
       'Trusting `contamination` labels blindly — rank by score and set k from review capacity.',
       'Feeding raw IDs or timestamps as features (they make random rows easy to isolate).',
@@ -573,7 +573,7 @@ for name, algo in [("apriori", apriori), ("fpgrowth", fpgrowth)]:
 
 rules = association_rules(fi, num_itemsets=len(df), metric="lift", min_threshold=2)
 print(rules.sort_values("lift", ascending=False)[["antecedents", "consequents", "confidence", "lift"]].head(4).round(2).to_string(index=False))`,
-    output: 'Both algorithms report the same number of itemsets, FP-Growth typically faster; the top rules link sku_1, sku_2 and sku_3 with lift well above 2.',
+    output: 'Both algorithms report the same 320 itemsets (on data this small both finish in well under a second — FP-Growth\'s advantage shows on large data at low support); the top rules link sku_1, sku_2 and sku_3 with lift 6–8.',
     pitfalls: ['Expecting different itemsets from Apriori — only speed differs.', 'Very low min_support still produces huge outputs; the bottleneck moves to rule generation.', 'Not de-duplicating repeated items in a basket.'],
     related: ['apriori', 'eclat', 'association-rules', 'recommendation-systems'],
     next: ['ab-testing'],

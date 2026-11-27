@@ -205,7 +205,7 @@ from sklearn.decomposition import IncrementalPCA, PCA
 from sklearn.datasets import make_classification
 
 # Pretend this is too big for memory: we only ever touch 2,000 rows at a time
-X, _ = make_classification(n_samples=20000, n_features=50, n_informative=10, random_state=42)
+X, _ = make_classification(n_samples=10000, n_features=50, n_informative=10, n_redundant=30, random_state=42)
 X = (X - X.mean(0)) / X.std(0)
 
 ipca = IncrementalPCA(n_components=10)
@@ -218,7 +218,7 @@ print("PCA  cum. EVR:", pca.explained_variance_ratio_.sum().round(4))
 Z = np.vstack([ipca.transform(X[s:s + 2000]) for s in range(0, len(X), 2000)])
 rec = ipca.inverse_transform(Z)
 print("Reduced shape:", Z.shape, " reconstruction MSE:", np.mean((X - rec) ** 2).round(4))`,
-    output: 'Shows nearly identical cumulative explained variance for IncrementalPCA and PCA, the reduced shape (20000, 10) and the reconstruction MSE.',
+    output: 'Shows nearly identical cumulative explained variance for IncrementalPCA and in-memory PCA, the reduced shape (10000, 10) and a small reconstruction MSE.',
     pitfalls: ['Batches smaller than n_components raise an error.', 'Scaling each batch separately (use global statistics).', 'Shuffled vs time-ordered batches can give slightly different components — order matters a little.'],
     related: ['pca', 'truncated-svd', 'online-learning', 'minibatch-kmeans'],
     next: ['sklearn-pipeline', 'explained-variance'],
@@ -509,7 +509,7 @@ fa = FactorAnalysis(n_components=2, rotation="varimax", random_state=42).fit(X)
 print("Loadings (rows=factors, cols=questions):")
 print(np.round(fa.components_, 2))
 print("Noise variance per question:", np.round(fa.noise_variance_, 2))`,
-    output: 'Log-likelihood peaks at k=2; the rotated loadings show questions 0–2 loading on one factor and 3–5 on the other; noisier questions have larger noise variances.',
+    output: 'Held-out log-likelihood jumps from k=1 to k=2 and then stays flat, so 2 factors suffice; the rotated loadings show questions 0–2 loading on one factor and 3–5 on the other; noisier questions have larger noise variances.',
     pitfalls: ['Treating factors as proven causes — they are a statistical model.', 'Skipping rotation and then struggling to name factors.', 'Using it on heavily skewed or categorical items without transformation.'],
     related: ['pca', 'ica', 'sparse-pca', 'gmm'],
     next: ['coefficients-interpretation'],
