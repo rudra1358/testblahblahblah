@@ -8,7 +8,7 @@ Open it when you receive a new ML project. Start at **“New ML project received
 
 | Feature | Where |
 |---|---|
-| Interactive flowchart of 12 stages (~620 nodes, 43 decision nodes) with zoom, pan, minimap, reset view, expand/collapse, highlight of the selected path | **Workflow** |
+| Interactive flowchart of 12 stages (621 nodes, 44 decision nodes with 172 branches) with zoom, pan, minimap, reset view, expand/collapse, highlight of the selected path | **Workflow** |
 | Topic panel with a consistent 13-part structure, KaTeX formulas, highlighted & copyable code, related concepts, "used by" links and next steps | click any node |
 | Search across every concept and 275 glossary terms (`Ctrl+K` or `/`) | top bar |
 | Back / forward through visited topics (`Alt+←` / `Alt+→`), shareable URLs (`#/workflow/ridge-regression`) | panel toolbar |
@@ -88,6 +88,7 @@ ml-workflow-navigator/
 npm run validate                 # schema, unknown ids, KaTeX formulas, Python syntax
 PYTHON=path/to/python npm run validate -- --run-code   # also executes the Python examples (needs scikit-learn etc.)
 npm run coverage                 # regenerate COVERAGE.md
+npm run test:builder             # checks all 233,280 Project Builder answer combinations
 ```
 
 ## Notes on scope

@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "validate": "node scripts/validate-content.mjs",
-    "coverage": "node scripts/coverage-report.mjs"
+    "coverage": "node scripts/coverage-report.mjs",
+    "test:builder": "node scripts/test-recommend.mjs"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.1",
