@@ -41,6 +41,24 @@ npm run build
 npm run preview      # serves dist/ at http://localhost:4173
 ```
 
+## Deploy to Cloudflare Pages (free)
+
+The site is fully static (`dist/`), so it runs on Cloudflare Pages' free plan. `wrangler.toml` and `public/_headers` (caching + security headers) are already set up.
+
+**Option A — from your laptop (simplest):**
+
+```bash
+cd ml-workflow-navigator
+npx wrangler login        # opens the browser once to sign in to Cloudflare
+npm run deploy            # builds and uploads; prints https://ml-workflow-navigator.pages.dev
+```
+
+**Option B — automatic on every push to `main` (GitHub Actions):**
+`.github/workflows/deploy-cloudflare.yml` builds, validates and deploys. Add two repository secrets (GitHub → Settings → Secrets and variables → Actions):
+`CLOUDFLARE_API_TOKEN` (Cloudflare dashboard → My Profile → API Tokens → Create token → permission *Account · Cloudflare Pages · Edit*) and `CLOUDFLARE_ACCOUNT_ID` (shown in the dashboard sidebar).
+
+**Option C — Cloudflare dashboard:** Workers & Pages → Create → Pages → Connect to Git → pick the repo, root directory `ml-workflow-navigator`, build command `npm run build`, output directory `dist`.
+
 ## Project structure
 
 ```

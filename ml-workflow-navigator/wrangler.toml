@@ -1,0 +1,5 @@
+# Cloudflare Pages configuration (static site — no server code).
+# Deploy:  npm run deploy   (needs CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID, or `npx wrangler login`)
+name = "ml-workflow-navigator"
+pages_build_output_dir = "./dist"
+compatibility_date = "2025-01-01"
