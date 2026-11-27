@@ -149,7 +149,8 @@ export function TopicBody({ id, compact = false }) {
   const go = (to) => select(to);
   const decisionNode = node.kind === 'decision' ? node : null;
   const contents = (node.kind === 'group' || node.kind === 'stage') ? node.children : [];
-  const appearsIn = (GRAPH.refsTo[cid] || []).map((r) => GRAPH.nodes[r].parent).filter(Boolean);
+  const appearsIn = [...new Set((GRAPH.refsTo[cid] || []).map((r) => GRAPH.nodes[r].parent).filter(Boolean))];
+  const uniq = (xs) => [...new Set(xs || [])];
 
   return (
     <div className="tp-body">
@@ -229,8 +230,8 @@ export function TopicBody({ id, compact = false }) {
       )}
 
       <Section num={12} title="Related concepts">
-        <div className="chips">{(t.related || []).map((r) => <TopicChip key={r} id={r} onClick={go} />)}</div>
-        {t.mathConcepts?.length > 0 && (<><h4>Mathematics used</h4><div className="chips">{t.mathConcepts.map((r) => <TopicChip key={r} id={r} onClick={go} />)}</div></>)}
+        <div className="chips">{uniq(t.related).map((r) => <TopicChip key={r} id={r} onClick={go} />)}</div>
+        {t.mathConcepts?.length > 0 && (<><h4>Mathematics used</h4><div className="chips">{uniq(t.mathConcepts).map((r) => <TopicChip key={r} id={r} onClick={go} />)}</div></>)}
         {usedBy.length > 0 && (<><h4>{node.kind === 'math' ? 'Used by' : 'Referenced by'}</h4><div className="chips">{usedBy.map((r) => <TopicChip key={r} id={r} onClick={go} />)}</div></>)}
         {appearsIn.length > 0 && (<><h4>Also appears in</h4><div className="chips">{appearsIn.map((r) => <TopicChip key={r} id={r} onClick={go} />)}</div></>)}
         {tree?.kind === 'ref' && <p className="muted small">You opened a shortcut. The full topic lives in <button className="inline-link" onClick={() => go(cid)}>{GRAPH.nodes[ancestorsOf(cid).at(-1)]?.title}</button>.</p>}
@@ -239,7 +240,7 @@ export function TopicBody({ id, compact = false }) {
       {(t.next?.length > 0 || t.nextText) && (
         <Section num={13} title="Next step" tone="next">
           {t.nextText && <RichText as="p" text={t.nextText} />}
-          <div className="chips">{(t.next || []).map((r) => <TopicChip key={r} id={r} onClick={go} />)}</div>
+          <div className="chips">{uniq(t.next).map((r) => <TopicChip key={r} id={r} onClick={go} />)}</div>
         </Section>
       )}
     </div>
