@@ -52,7 +52,7 @@ print("Supervised on labelled only:", round(sup.score(X_te, y_te), 3))
 semi = SelfTrainingClassifier(make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)),
                               threshold=0.9).fit(X_tr, y_partial)
 print("Self-training with unlabelled:", round(semi.score(X_te, y_te), 3))`,
-    output: 'With only ~60 labelled digits, the supervised baseline scores roughly 0.85–0.88 on the test set; self-training that also uses the ~1,200 unlabelled digits scores a few points higher.',
+    output: 'With only ~60 labelled digits, the supervised baseline scores about 0.84 on the test set; self-training that also uses the ~1,200 unlabelled digits scores slightly higher (about 0.84–0.85). Gains are modest here because logistic regression is already strong — they are larger when clusters are clear.',
     pitfalls: [
       'Evaluating on pseudo-labelled data instead of a truly labelled hold-out set.',
       'Labelled examples not representative of the unlabelled pool (e.g. only easy cases labelled).',
@@ -114,13 +114,14 @@ mask = y_partial != -1
 svm = SVC(kernel="rbf", gamma=1.0).fit(X[mask], y[mask])
 print("Supervised SVM on 6 labels   :", round((svm.predict(X[~mask]) == y[~mask]).mean(), 3))
 
-ls = LabelSpreading(kernel="knn", n_neighbors=10, alpha=0.2, max_iter=100).fit(X, y_partial)
+ls = LabelSpreading(kernel="knn", n_neighbors=7, alpha=0.9, max_iter=1000).fit(X, y_partial)
 print("Label Spreading (6 + 594 unl.):", round((ls.transduction_[~mask] == y[~mask]).mean(), 3))`,
-    output: 'On the two-moons dataset with only 6 labels, the supervised SVM gets the curved boundary partly wrong (accuracy roughly 0.75–0.85), while Label Spreading follows the moon shapes through the unlabelled points and labels almost everything correctly (≈ 0.99–1.0).',
+    output: 'On the two-moons dataset with only 6 labels, the supervised SVM gets the curved boundary partly wrong (accuracy ≈ 0.79), while Label Spreading follows the moon shapes through the unlabelled points and labels almost everything correctly (≈ 0.99).',
     pitfalls: [
       'Forgetting to scale features — distances, and therefore the graph, are dominated by large-unit features.',
       'Using kernel="rbf" on tens of thousands of rows (memory blow-up); switch to kernel="knn".',
       'Too large γ or too small k disconnects the graph so labels cannot reach some components.',
+      'A small alpha in Label Spreading (strong clamping) with few labels propagates slowly — with only a handful of labels, alpha around 0.8–0.99 usually works better.',
     ],
     related: ['semi-supervised-learning', 'self-training', 'knn', 'spectral-clustering', 'standard-scaler'],
     next: ['self-training', 'cross-validation'],
@@ -205,7 +206,7 @@ for tau in [0.7, 0.9, 0.99]:
     st.fit(X_tr, y_partial)
     added = (st.labeled_iter_ > 0).sum()
     print(f"Self-training tau={tau}: acc={st.score(X_te, y_te):.3f}  pseudo-labelled rows={added}")`,
-    output: 'Prints the supervised baseline accuracy with ~70 labels and the self-training accuracy and number of pseudo-labelled rows for three thresholds; lower thresholds add more rows but also more wrong pseudo-labels, so the best threshold must be chosen on labelled validation data.',
+    output: 'Prints the supervised baseline accuracy with ~60 labels (about 0.92) and the self-training accuracy and number of pseudo-labelled rows for three thresholds; lower thresholds add more rows but also more wrong pseudo-labels, so the best threshold must be chosen on labelled validation data (here all three improve slightly, to about 0.92–0.93).',
     pitfalls: [
       'Threshold too low — many wrong pseudo-labels; too high — almost nothing is added.',
       'Using an uncalibrated base model (e.g. SVC without probability calibration) whose "confidence" is meaningless.',
@@ -292,7 +293,7 @@ ssl = LogisticRegression(max_iter=3000).fit(encoder(Xtr), ytr)
 print("Labelled examples:", len(ytr))
 print("Top-half pixels only      :", round(raw.score(Xte[:, top], yte), 3))
 print("+ self-supervised features:", round(ssl.score(encoder(Xte), yte), 3))`,
-    output: 'A toy linear illustration: a pretext model learned from unlabelled images predicts the hidden half from the visible half; adding these learned features changes downstream accuracy with only ~90 labels. Real self-supervised learning uses deep networks, but the idea — labels created from the data itself — is the same.',
+    output: 'A toy linear illustration: a pretext model learned from unlabelled images predicts the hidden half from the visible half; adding these learned features nudges downstream accuracy up slightly (about 0.76 → 0.77) with only 90 labels. Real self-supervised learning uses deep networks, but the idea — labels created from the data itself — is the same.',
     pitfalls: [
       'Pre-training on data from a different domain than the downstream task.',
       'Leaking downstream test data into pre-training in ways that inflate results.',
@@ -365,7 +366,7 @@ def run(strategy, rounds=15, batch=10):
 for s in ["random", "uncertainty"]:
     n, acc = run(s)
     print(f"{s:<12} labels used={n}  test accuracy={acc:.3f}")`,
-    output: 'With the same budget of 170 labels, uncertainty sampling typically reaches a slightly higher test accuracy than random sampling; the gap is larger on harder problems and at small budgets.',
+    output: 'With the same budget of 170 labels, uncertainty sampling reaches a higher test accuracy than random sampling (about 0.86 vs 0.83); the gap is larger on harder problems and at small budgets.',
     pitfalls: [
       'Using actively labelled data to estimate class prevalence or calibrate probabilities — it is biased towards hard cases.',
       'Pure uncertainty sampling picking noisy/outlier points; add diversity or random samples.',
@@ -434,7 +435,7 @@ h = np.array(history)
 print("Accuracy steps 20-29 (before drift):", h[19:29].mean().round(3))
 print("Accuracy steps 30-32 (just after)  :", h[29:32].mean().round(3))
 print("Accuracy steps 50-59 (adapted)     :", h[49:].mean().round(3))`,
-    output: 'Prequential accuracy is high before the drift (~0.9), drops sharply right after the concept changes at step 30, then recovers to ~0.9 as partial_fit adapts the weights to the new pattern.',
+    output: 'Prequential accuracy is high before the drift (~0.92), drops to ~0.59 right after the concept changes at step 30, then recovers to ~0.94 as partial_fit adapts the weights to the new pattern.',
     pitfalls: [
       'Forgetting `classes=` on the first partial_fit call.',
       'Fitting a scaler on all data up-front (leakage, and impossible in a real stream).',
@@ -499,7 +500,7 @@ for policy_name, policy in [("random", lambda s: rng.choice(actions)),
             t += 1
         returns.append(G)
     print(f"{policy_name:<13} average discounted return = {np.mean(returns):.3f}")`,
-    output: 'Shows the agent–environment loop (state → action → reward → next state) and that a good policy ("always right") earns a much higher discounted return than a random policy; algorithms such as Q-learning discover such policies automatically.',
+    output: 'Shows the agent–environment loop (state → action → reward → next state) and that a good policy ("always right") earns a much higher average discounted return than a random policy (about 0.31 vs −0.69); algorithms such as Q-learning discover such policies automatically.',
     pitfalls: [
       'Badly designed rewards (reward hacking) — the agent optimises the metric, not the intent.',
       'Deploying exploration directly on customers without safety limits.',
@@ -576,7 +577,7 @@ def simulate(policy, seed=42, eps=0.1, c=0.2):
 for p in ["uniform", "eps-greedy", "ucb", "thompson"]:
     reg, share = simulate(p)
     print(f"{p:<11} cumulative regret={reg:7.1f} clicks  traffic share={np.round(share, 2)}")`,
-    output: 'Uniform splitting (an A/B/C/D test) has the highest cumulative regret (~450 lost clicks); ε-greedy, UCB and Thompson sampling send most traffic to the best text (arm 3) and lose far fewer clicks, with Thompson usually the lowest.',
+    output: 'Uniform splitting (an A/B/C/D test) has by far the highest cumulative regret (~425 lost clicks); ε-greedy and UCB (~65) and Thompson sampling (~100 in this run) send 75–88% of traffic to the best text (arm index 2) and lose far fewer clicks. Which adaptive method wins varies by seed and tuning.',
     pitfalls: [
       'Using bandit traffic splits to report effect sizes and p-values — the samples are adaptively biased.',
       'Fixed ε forever: keeps wasting ε of traffic on bad arms; decay ε over time.',
@@ -685,7 +686,7 @@ def evaluate(rule, days=20_000):
     return total / days
 print("Avg daily profit  Q-policy :", round(evaluate(lambda s: int(np.argmax(Q[s]))), 2))
 print("Avg daily profit  always 3 :", round(evaluate(lambda s: 1), 2))`,
-    output: 'Prints the learned policy (order more when stock is low, little or nothing when stock is high) and shows that its average simulated daily profit beats the fixed rule "always order 3 units".',
+    output: 'Prints the learned policy (order more when stock is low, little or nothing when stock is high) and shows that its average simulated daily profit (about ₹16.5) beats the fixed rule "always order 3 units" (about ₹12.8).',
     pitfalls: [
       'Never decaying ε — the agent keeps acting randomly at evaluation time.',
       'γ too close to 1 with long episodes, making learning slow and unstable.',
