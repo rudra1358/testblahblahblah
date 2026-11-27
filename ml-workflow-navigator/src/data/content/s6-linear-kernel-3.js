@@ -365,7 +365,7 @@ bnb = make_pipeline(CountVectorizer(binary=True), BernoulliNB(alpha=1.0))
 mnb = make_pipeline(CountVectorizer(), MultinomialNB(alpha=1.0))
 for name, m in [("BernoulliNB", bnb), ("MultinomialNB", mnb)]:
     print(f"{name:13s} CV F1 = {cross_val_score(m, texts, y, cv=5, scoring='f1').mean():.3f}")`,
-    output: 'Prints CV F1 for Bernoulli NB and Multinomial NB on short synthetic SMS messages; both are close to 1.0 on this easy data, with Bernoulli typically equal or slightly better on very short texts.',
+    output: 'Prints CV F1 ≈ 0.97–0.98 for both Bernoulli NB and Multinomial NB on short synthetic SMS messages — on very short texts, where words rarely repeat, presence/absence carries almost all the information.',
     pitfalls: [
       "Passing raw continuous values — they are binarized at 0 by default, which may be meaningless.",
       "Using it for long documents where repetition carries information.",
@@ -463,7 +463,7 @@ cv = StratifiedKFold(5, shuffle=True, random_state=42)
 for name, clf in [("MultinomialNB", MultinomialNB(alpha=1.0)), ("ComplementNB", ComplementNB(alpha=1.0))]:
     f1 = cross_val_score(make_pipeline(TfidfVectorizer(), clf), texts, y, cv=cv, scoring="f1_macro").mean()
     print(f"{name:13s} macro-F1 = {f1:.3f}")`,
-    output: 'Prints the cross-validated macro-F1 for Multinomial NB and Complement NB on an imbalanced 4-department complaint dataset; Complement NB is typically equal or higher, mainly because it recalls the tiny "legal" class better.',
+    output: 'Prints the cross-validated macro-F1 on an imbalanced 4-department complaint dataset: about 0.46 for Multinomial NB (it almost never predicts the tiny classes) versus about 0.81 for Complement NB.',
     pitfalls: [
       "Using predict_proba outputs as probabilities.",
       "Evaluating with accuracy on imbalanced data — use macro-F1 or balanced accuracy.",
@@ -682,7 +682,7 @@ for k in [1, 20, 200]:
     m = Pipeline([("s", StandardScaler()), ("knn", KNeighborsRegressor(n_neighbors=k))]).fit(Xr_tr, yr_tr)
     print(f"  k={k:3d}: train MAE={mean_absolute_error(yr_tr, m.predict(Xr_tr)):5.1f}  "
           f"test MAE={mean_absolute_error(yr_te, m.predict(Xr_te)):5.1f}")`,
-    output: 'Prints the best k and weighting for the classifier with test F1 ≈ 0.97 and ROC-AUC ≈ 0.99, a lower F1 for the same k without scaling, then the best regressor settings with test MAE ≈ 45, and a table showing k = 1 (train MAE 0, high test MAE = overfitting) versus k = 200 (both errors high = underfitting).',
+    output: 'Prints the best k and weighting for the classifier with test F1 ≈ 0.97 and ROC-AUC ≈ 0.99, a lower F1 (≈ 0.96) for the same k without scaling, then the best regressor settings with test MAE ≈ 43, and a table showing k = 1 (train MAE 0, high test MAE = overfitting) versus k = 200 (both errors high = underfitting).',
     pitfalls: [
       "Forgetting to scale features — the largest-unit feature decides everything.",
       "Choosing k by training accuracy (k = 1 always scores 100% on training data).",
@@ -910,7 +910,7 @@ print("Best:", {k: round(v, 3) for k, v in search.best_params_.items()},
 for g in [0.01, 1, 100]:
     m = Pipeline([("s", StandardScaler()), ("svc", SVC(C=1, gamma=g))]).fit(X_tr, y_tr)
     print(f"gamma={g:>6}: train acc={m.score(X_tr, y_tr):.3f}, test acc={m.score(X_te, y_te):.3f}")`,
-    output: 'Prints test F1 ≈ 0.85 for the linear kernel versus ≈ 0.9+ for the RBF kernel, the best C/gamma from the grid search, and a gamma table showing underfitting at 0.01 (both accuracies lower) and overfitting at 100 (train accuracy near 1.0, test accuracy dropping).',
+    output: 'Prints test F1 ≈ 0.89 for the linear and polynomial kernels versus ≈ 0.95 for RBF, the best C/gamma from the grid search (test F1 ≈ 0.97), and a gamma table: 0.01 underfits (train 0.86 / test 0.90), 1 is balanced (0.95 / 0.97), and 100 overfits (train 0.98, test drops to about 0.92).',
     pitfalls: [
       "Searching C and gamma on linear grids or one at a time.",
       "Forgetting to scale — gamma then means different things for different features.",
@@ -1010,7 +1010,7 @@ rng = np.random.default_rng(42)
 X = np.sort(rng.uniform(0, 10, 40)).reshape(-1, 1)            # 40 expensive experiments
 y = np.sin(X[:, 0]) * 10 + 50 + rng.normal(0, 0.8, 40)          # yield %
 kernel = C(10.0) * RBF(length_scale=1.0) + WhiteKernel(noise_level=1.0)
-gpr = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=5, random_state=42)
+gpr = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=2, random_state=42)
 X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=42)
 gpr.fit(X_tr, y_tr)
 print("Learned kernel:", gpr.kernel_)
@@ -1022,10 +1022,10 @@ for x_new in [5.0, 15.0]:                                         # inside vs fa
     print(f"x={x_new:>4}: prediction {m[0]:.1f} ± {1.96 * s[0]:.1f}")
 
 # ---------- GPC: classification with probabilities ----------
-Xc, yc = make_moons(n_samples=300, noise=0.25, random_state=42)
+Xc, yc = make_moons(n_samples=150, noise=0.25, random_state=42)
 gpc = make_pipeline(StandardScaler(), GaussianProcessClassifier(1.0 * RBF(1.0), random_state=42))
-print(f"GPC CV ROC-AUC = {cross_val_score(gpc, Xc, yc, cv=5, scoring='roc_auc').mean():.3f}")`,
-    output: 'Prints the learned kernel (signal scale, length-scale near 1–2, small noise level), a test MAE around 1, interval coverage near 90–100%, a narrow interval at x = 5 (inside the data) versus a very wide one at x = 15 (extrapolation), and a GPC CV ROC-AUC ≈ 0.95.',
+print(f"GPC CV ROC-AUC = {cross_val_score(gpc, Xc, yc, cv=3, scoring='roc_auc').mean():.3f}")`,
+    output: 'Prints the learned kernel (signal scale, length-scale near 1–2, small noise level), a test MAE around 0.6, interval coverage near 90%, a narrow interval at x = 5 (about ± 1.4, inside the data) versus a very wide one at x = 15 (about ± 24, extrapolation), and a GPC CV ROC-AUC around 0.95–0.98.',
     pitfalls: [
       "Running GPs on tens of thousands of rows — memory and time explode.",
       "Forgetting WhiteKernel (or alpha) on noisy data — the GP will interpolate the noise exactly.",

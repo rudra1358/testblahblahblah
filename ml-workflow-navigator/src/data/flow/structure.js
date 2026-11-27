@@ -519,14 +519,16 @@ const s6 = [
         ]), 'Boosted trees are usually the strongest choice for tabular data.'),
         B('Small data, smooth non-linear relationships', G('s6-reg-kernel', 'Kernel & instance-based', [
           R('svm', 'Support Vector Regression (SVR)'),
+          R('kernel-svm', 'Kernel SVR (RBF / polynomial kernel)'),
           R('knn', 'KNN Regression'),
           R('gaussian-process', 'Gaussian Process Regression'),
         ]), 'Work well on small/medium data; scale poorly to very large datasets.'),
+        B('Combine several models', 's6-ens', 'Stacking / voting several regressors often gives a small, reliable gain.'),
       ]),
     ])),
     B('Classification', G('s6-clf', 'B. Classification', [
       D('dec-clf-algo', 'Which classification model?', [
-        B('Start here — linear / probabilistic baseline', G('s6-clf-linear', 'Linear classifiers', [
+        B('Start here — linear / probabilistic baseline', G('s6-clf-linear', 'Linear & discriminant classifiers', [
           A('logistic-regression', 'Logistic Regression'),
           A('linear-svm', 'Linear SVM'),
           A('lda', 'Linear Discriminant Analysis'),

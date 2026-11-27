@@ -308,18 +308,19 @@ for name, Xs, ys in [("train", X_tr, y_tr), ("test", X_te, y_te)]:
     code: String.raw`import matplotlib
 matplotlib.use("Agg")
 from sklearn.datasets import load_diabetes
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.inspection import PartialDependenceDisplay, partial_dependence
 
 X, y = load_diabetes(return_X_y=True, as_frame=True)
-model = HistGradientBoostingRegressor(random_state=42).fit(X, y)
+model = GradientBoostingRegressor(max_depth=2, random_state=42).fit(X, y)
 
-pd_bmi = partial_dependence(model, X, features=["bmi"], kind="average", grid_resolution=8)
+pd_bmi = partial_dependence(model, X, features=["bmi"], kind="average",
+                            grid_resolution=8, method="brute")
 for v, p in zip(pd_bmi["grid_values"][0], pd_bmi["average"][0]):
     print(f"bmi={v:+.3f} -> avg prediction {p:6.1f}")
 
 disp = PartialDependenceDisplay.from_estimator(model, X, features=["bmi", "s5", ("bmi", "s5")],
-                                               grid_resolution=20)
+                                               grid_resolution=10)
 disp.figure_.savefig("pdp.png")
 print("Saved pdp.png with 1-way and 2-way partial dependence plots")`,
     output: 'Prints the average predicted disease progression at 8 BMI grid values, rising from roughly 110 to 220 as BMI increases, and saves a figure with PDPs for bmi, s5 and their 2-way interaction.',
