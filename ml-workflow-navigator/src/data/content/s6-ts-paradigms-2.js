@@ -122,7 +122,7 @@ for g, name in [(1, "live demo"), (0, "no demo")]:
     s6 = km.loc[km.index <= 6, "S"].iloc[-1]
     median = km.index[km["S"] <= 0.5].min()
     print(f"{name:<10} S(6 months)={s6:.2f}   median lifetime={median} months")`,
-    output: 'Prints 6-month survival and median lifetime for each group: the live-demo group retains clearly better (S(6) ≈ 0.7+ vs ≈ 0.5, median ≈ 13–15 vs ≈ 7 months).',
+    output: 'Prints 6-month survival and median lifetime for each group: the live-demo group retains clearly better (S(6) ≈ 0.77 vs ≈ 0.53, median ≈ 17 vs ≈ 7 months).',
     pitfalls: [
       'Reading the right tail of the curve as precise — few subjects remain at risk there; always show the at-risk counts.',
       'Treating censored subjects as survivors to the end of the study.',
@@ -222,7 +222,7 @@ def c_index(T, E, risk):
         num += (risk[i] > risk[comparable]).sum() + 0.5 * (risk[i] == risk[comparable]).sum()
     return num / den
 print("Concordance index:", round(c_index(T, E, X @ beta_hat), 3))`,
-    output: 'Recovers coefficients close to the true [0.7, −0.4] (hazard ratios ≈ 2.0 for a missed EMI and ≈ 0.67 per unit of income) and a concordance index of about 0.64, by maximising the Cox partial likelihood directly with scipy.',
+    output: 'Recovers coefficients close to the true [0.7, −0.4] (estimated ≈ [0.83, −0.38]; hazard ratios ≈ 2.3 for a missed EMI and ≈ 0.69 per unit of income) and a concordance index of about 0.65, by maximising the Cox partial likelihood directly with scipy.',
     pitfalls: [
       'Ignoring violations of proportional hazards — check with Schoenfeld residuals or log-log KM plots.',
       'Reading exp(β) as a change in survival time; it is a multiplicative change in instantaneous risk.',
@@ -459,7 +459,7 @@ for amt in [150, 600, 1200, 48000]:
     logd = kde.score_samples(np.log([[amt]]))[0]
     flag = "ANOMALY" if logd < threshold else "normal"
     print(f"Rs {amt:>6}: log-density={logd:7.2f}  -> {flag}")`,
-    output: 'Prints the cross-validated bandwidth and the log-density of four amounts: ₹150 and ₹1,200 (the two peaks) are normal, ₹600 is in the valley between them, and ₹48,000 has extremely low density and is flagged as an anomaly.',
+    output: 'Prints the cross-validated bandwidth and the log-density of four amounts: ₹150 and ₹1,200 (the two peaks) are normal; ₹600 sits in the low-density valley between the peaks and is also flagged at the 1st-percentile threshold; ₹48,000 has an extremely low log-density (about −424) and is clearly anomalous.',
     pitfalls: [
       'Using the default bandwidth blindly — tune it with cross-validated log-likelihood.',
       'Forgetting to scale features in multivariate KDE.',
