@@ -794,7 +794,7 @@ const s8 = [
     B('Both scores poor → underfitting', 'underfitting', 'Add features, use a more flexible model, reduce regularization.'),
     B('Train great, validation poor → overfitting', 'overfitting', 'More data, regularization, simpler model, early stopping.'),
     B('Both good and close', 's9', 'Move to evaluation on the untouched test set.'),
-    B('Good offline, but class-specific errors', 's8-imbalance'),
+    B('Good overall, but the rare class is missed', 'dec-imbalance', 'Overall scores hide minority-class errors — handle the imbalance.'),
   ]),
   G('s8-hpo', 'Hyperparameter tuning', [
     T('hyperparameter-tuning', 'Hyperparameter tuning — overview'),
