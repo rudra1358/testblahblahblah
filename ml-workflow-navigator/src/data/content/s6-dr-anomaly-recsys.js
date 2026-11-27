@@ -282,7 +282,7 @@ cols = [manager + 0.3 * rng.normal(size=n) for _ in range(4)] + \
 X = StandardScaler().fit_transform(np.column_stack(cols))
 
 dense = PCA(n_components=2).fit(X)
-sparse = SparsePCA(n_components=2, alpha=1.0, random_state=42).fit(X)
+sparse = SparsePCA(n_components=2, alpha=2.0, random_state=42).fit(X)
 print("PCA non-zero loadings per component:   ", (np.abs(dense.components_) > 1e-6).sum(1))
 print("SparsePCA non-zero loadings per comp.: ", (np.abs(sparse.components_) > 1e-6).sum(1))
 for i, comp in enumerate(sparse.components_):
@@ -706,7 +706,9 @@ print("Best gamma:", grid.best_params_["kpca__gamma"], " Kernel PCA + LR accurac
       notes: 'KL(P‖Q) heavily penalises putting true neighbours far apart, but barely penalises putting non-neighbours close — that is why local structure is kept and global structure is not.',
     },
     example: 'A product team embeds 20,000 customer-support tickets (sentence embeddings, 384 dims) and plots them with t-SNE coloured by the agent-assigned category. Tight islands confirm most categories, but a "Payments" island split in two reveals UPI failures and card failures should be separate categories.',
-    code: String.raw`from sklearn.datasets import load_digits
+    code: String.raw`import os
+os.environ.setdefault("OMP_NUM_THREADS", "1")   # keeps this demo fast on busy/shared machines
+from sklearn.datasets import load_digits
 from sklearn.decomposition import PCA
 from sklearn.manifold import TSNE, trustworthiness
 from sklearn.preprocessing import StandardScaler
@@ -726,7 +728,7 @@ plt.scatter(emb[:, 0], emb[:, 1], c=y, cmap="tab10", s=5)
 plt.title("t-SNE of digits (axes have no meaning)")
 plt.savefig("tsne_digits.png", dpi=100)
 print("Saved tsne_digits.png - remember: only local neighbourhoods are meaningful")`,
-    output: 'Prints trustworthiness (≈0.98–0.99, how well local neighbours are preserved) for two perplexities and saves a scatter plot with ten well-separated digit clusters.',
+    output: 'Prints trustworthiness (≈0.985 at perplexity 5, ≈0.989 at 30 — how well local neighbours are preserved) for two perplexities and saves a scatter plot with ten well-separated digit clusters.',
     pitfalls: [
       'Reading the distance between two clusters as "how different" they are — it is not meaningful.',
       'Reading cluster size or density from the plot — t-SNE equalises them.',

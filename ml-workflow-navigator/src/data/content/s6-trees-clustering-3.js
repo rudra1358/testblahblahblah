@@ -549,7 +549,7 @@ print(f"ARI on the moons  DBSCAN: {adjusted_rand_score(y_true[mask], labels[mask
     next: ['hdbscan', 'silhouette-score'],
     nextText: "If densities vary or eps is hard to pick, try HDBSCAN; evaluate clusters without the noise points.",
     advanced: "With a spatial index (ball tree / k-d tree) average complexity is about O(n log n); worst case O(n²). The original paper (Ester et al., 1996) suggests min_samples = 4 for 2-D data. DBCV is a density-based validity index better suited than silhouette for non-convex clusters.",
-    mathConcepts: ['norms', 'dot-product'],
+    mathConcepts: ['norms', 'probability-distributions'],
     algo: {
       tasks: ['clustering', 'anomaly-detection'],
       family: 'clustering',

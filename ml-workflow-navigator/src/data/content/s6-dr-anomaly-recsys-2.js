@@ -298,7 +298,7 @@ for name, s in [("LOF", lof_score), ("IsolationForest", iso_score)]:
     rank = (-s).argsort().argsort()                          # 0 = most anomalous
     print(f"{name:16s} ranks of the 3 local anomalies: {rank[anom_idx].tolist()}")
 print("LOF values of local anomalies:", lof_score[anom_idx].round(2), " typical:", np.median(lof_score).round(2))`,
-    output: 'LOF ranks the three slow city-store deliveries among the very top (LOF ≈ 3–6 vs a typical ≈ 1.0); Isolation Forest ranks them lower because the suburban cluster looks more "extreme" globally.',
+    output: 'LOF ranks the three slow city-store deliveries as its top 3 (LOF ≈ 5–8 vs a typical ≈ 1.0). Isolation Forest also catches them on this easy 2-D example but ranks one of them below some suburban points; the gap widens when density differences are larger or subtler.',
     pitfalls: ['Calling `predict` on new data without `novelty=True`.', 'Using novelty=True and then scoring the training data (leaks).', 'k smaller than the size of small anomaly groups — they then look normal to each other.', 'Skipping scaling.'],
     related: ['anomaly-detection', 'knn', 'dbscan', 'isolation-forest', 'optics'],
     next: ['pr-auc', 'threshold-tuning'],
