@@ -585,6 +585,7 @@ const s6 = [
         ])),
         B('Soft membership or graph structure', G('s6-clu-model', 'Model & graph-based', [
           A('gmm', 'Gaussian Mixture Models'),
+          R('fuzzy-cmeans', 'Fuzzy C-Means (soft memberships)'),
           A('spectral-clustering', 'Spectral clustering', { adv: true }),
           A('affinity-propagation', 'Affinity Propagation', { adv: true }),
         ])),
